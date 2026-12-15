@@ -2,7 +2,7 @@
 
 App para televisores LG con webOS (desde webOS 2.0) que reproduce tu propia lista IPTV (cuenta Xtream o lista M3U): canales en vivo, películas y series, con una interfaz sencilla al estilo Netflix.
 
-Versión actual: **2.1.9** (el instalador es la 2.1.8 y se actualiza sola a la 2.1.9 al abrirla)
+Versión actual: **2.1.10** (el instalador es la 2.1.8 y se actualiza sola a la 2.1.10 al abrirla)
 
 ## Qué trae
 

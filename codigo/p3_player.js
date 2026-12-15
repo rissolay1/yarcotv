@@ -73,7 +73,7 @@
   /* el servicio se cayo abriendo este .mkv por el proxy: se recuerda para no volver a usar ese camino */
   function pxDied(why, viaProxy) {
     log('el servicio de la TV no responde (' + why + '): se reinicia');
-    PX.ok = false; PX.why = 'se reinicia'; pxRestart();
+    PX.ok = false; PX.why = 'se reinicia'; pxRestart(); if (P) { P.pxWasDead = true; }
     if (P && !P.live && viaProxy && /^(mkv|webm)$/i.test(String(P.it.ext || '')) && !P.notMkv) { P.notMkv = 'x'; ctrSave(P.it, 'x'); mkvLearn('x'); }
   }
   function sniffCtr(it, cb) {
@@ -201,6 +201,8 @@
       buildBtns();
       openAt(startAt || 0, 'inicio');
     }
+    pxEnsure(me, function () {
+    if (P !== me) { return; }
     var want = 1 + (it.t === 'movie' && !acct.m3u ? 1 : 0), got = 0, inf0 = null;
     function part(info) { if (info) { inf0 = info; } if (++got >= want) { go(inf0); } }
     /* archivos .mkv: antes de usar el servicio se confirma que de verdad sean MKV */
@@ -208,6 +210,29 @@
     else { part(null); }
     if (it.t === 'movie' && !acct.m3u) { vodInfo(it.id, part, function () { part(null); }); }
     setTimeout(function () { go(inf0 || (it.t === 'movie' ? INFO['m' + it.id] || null : null)); }, 4500);
+    });
+  }
+  /* antes de abrir: la TV puede haber detenido el servicio de YarcoTV (por estar sin uso);
+     si no responde se vuelve a arrancar y se espera hasta 12 s, asi la pelicula no falla por eso */
+  function pxEnsure(me, cb) {
+    if (!window.RT_PX_TEST && typeof PalmServiceBridge === 'undefined') { cb(); return; }
+    if (!PX.port) { PX.port = 9198; }
+    xhr(pxBase() + '/ping', 1500, function (t) {
+      if (t === 'ok' && !PX.ok) { PX.ok = true; PX.why = 'listo'; log('servicio listo v' + PX.ver); ffCheck(0); }
+      cb();
+    }, function () {
+      if (P !== me) { return; }
+      if (PX.ok || PX.why !== 'se reinicia') { log('el servicio de la TV estaba detenido: se vuelve a arrancar'); }
+      PX.ok = false; PX.why = 'se reinicia'; pxRestart();
+      spinTx('Iniciando el servicio de la TV…');
+      var n = 0;
+      (function waitOk() {
+        if (P !== me) { return; }
+        if (PX.ok) { log('servicio listo para abrir'); setTimeout(cb, PX.ffOk == null ? 1500 : 0); return; }
+        if (++n > 24) { log('el servicio no arrancó: se abre sin él'); cb(); return; }
+        setTimeout(waitOk, 500);
+      })();
+    });
   }
 
   /* ---------- abrir un canal ---------- */
@@ -291,10 +316,12 @@
     buildBtns();
   }
   /* no arranco: probar otra forma */
+  function flOk0() { return PX.ver >= 5 && PX.ffOk !== false; }
   function fail(why) {
     if (!P) { return; }
     var t = P.opening ? P.opening.t : ct();
     log('no abrio: ' + why);
+    if (!P.live) { (P.hist = P.hist || []).push((P.mode === 'fluido' ? 'fluido' : 'normal/' + P.route) + ': ' + why); }
     P.opening = null; P.seekP = null;
     if (P.live) {
       if (!P.fmtTried && LS.get('yv_livefmt', 'auto') === 'auto') { P.fmtTried = true; P.fmt = P.fmt === 'm3u8' ? 'ts' : 'm3u8'; openAt(0, 'otra'); return; }
@@ -303,9 +330,10 @@
         [['Reintentar', function () { liveStart(); }], ['Lista de canales', function () { chanSide(); }], ['Volver', exitPlayer]]);
       return;
     }
+    /* fallo algo que pasa por el servicio de la TV: se revisa si sigue vivo */
+    if (PX.ok && (P.mode === 'fluido' || P.route === 'proxy')) { var fseq = P.seq, viaPx = P.mode === 'normal' && P.route === 'proxy'; xhr(pxBase() + '/ping', 2500, function () {}, function () { if (P && P.seq >= fseq && PX.ok) { pxDied('al fallar el video', viaPx); } }); }
     if (P.mode === 'normal') {
       var subs = P.sk != null && P.sk >= 0;
-      if (P.route === 'proxy') { var fseq = P.seq; xhr(pxBase() + '/ping', 2500, function () {}, function () { if (P && P.seq >= fseq) { pxDied('al fallar el video', true); } }); }
       if (P.route === 'direct' && PX.ok && !P.tried.proxy && !P.notMkv) { P.tried.proxy = 1; P.route = 'proxy'; openAt(t, 'otra'); return; }
       if (P.route === 'proxy' && !P.tried.direct && !subs) { P.tried.direct = 1; P.route = 'direct'; openAt(t, 'otra'); return; }
       if (flAvail() && !P.tried.fluido) {
@@ -316,9 +344,26 @@
     } else if (!P.tried.normal && !P.tried.proxy && !P.tried.direct) {
       P.tried.normal = 1; P.mode = 'normal'; P.route = firstRoute(P.it); P.tried[P.route] = 1; openAt(t, 'otra'); return;
     }
+    /* el servicio se esta reiniciando: se espera hasta 20 s para probar el modo fluido antes de rendirse */
+    /* (si fluido ya se probo y el servicio se cayo en medio, se le da una segunda oportunidad) */
+    if (!P.waitPx && flOk0() && ((!PX.ok && PX.why === 'se reinicia') || (PX.ok && P.pxWasDead))) {
+      P.waitPx = true; P.seq++; var wseq = P.seq, wn = 0, me2 = P; /* el vigilante anterior se detiene */
+      spin(true, 'Reiniciando el servicio de la TV…');
+      (function waitPx() {
+        if (P !== me2 || P.seq !== wseq) { return; }
+        if (flAvail()) { P.tried.fluido = 1; P.mode = 'fluido'; log('servicio de nuevo listo: se prueba fluido'); openAt(t, 'otra'); return; }
+        if (++wn > 20) { fail('el servicio de la TV no volvió'); return; }
+        setTimeout(waitPx, 1000);
+      })();
+      return;
+    }
     spin(false); vClear();
-    msgShow('No se pudo reproducir', 'El proveedor no entregó este video (' + why + '). Puede estar caído o saturado. Prueba de nuevo en un momento.',
-      [['Reintentar', function () { P.tried = {}; P.mode = firstMode(P.it, P.info); P.route = firstRoute(P.it); P.tried[P.mode === 'fluido' ? 'fluido' : P.route] = 1; openAt(t, 'inicio'); }],
+    var tvSide = /error 4|servicio|no empezó/.test((P.hist || []).join(' '));
+    msgShow('No se pudo reproducir', !PX.ok ? 'La TV no pudo abrir este video y el servicio de YarcoTV no responde. Apaga y prende la TV; si sigue igual, vuelve a instalar YarcoTV.' :
+      ((tvSide ? 'La TV no pudo abrir este video.' : 'El proveedor no entregó este video.') + ' Prueba de nuevo en un momento.'),
+      '<div style="margin-top:14px;font-size:80%;opacity:.8;line-height:1.5">Detalle (' + esc(VERSION) + ' · webOS ' + (webosMajor() || '?') + (isLegacy() ? ' · TV antigua' : '') +
+      ' · servicio: ' + esc(PX.ok ? 'listo v' + PX.ver : PX.why) + ' · fluido: ' + (flAvail() ? 'sí' : 'no') + '):<br>' + esc((P.hist || [why]).join(' → ')) + '</div>',
+      [['Reintentar', function () { P.tried = {}; P.waitPx = false; P.pxWasDead = false; P.hist = []; P.mode = firstMode(P.it, P.info); P.route = firstRoute(P.it); P.tried[P.mode === 'fluido' ? 'fluido' : P.route] = 1; openAt(t, 'inicio'); }],
         ['Volver', exitPlayer]]);
   }
   /* vigilante: cada segundo mira si el video avanza */
@@ -561,8 +606,9 @@
 
   /* ---------- mensaje de error ---------- */
   var MSG = null;
-  function msgShow(t, d, btns) {
-    var m = $('plMsg'), h = '<div class="mt">' + esc(t) + '</div><div class="md">' + esc(d) + '</div><div class="mb">', i;
+  function msgShow(t, d, btns, extra) {
+    if (typeof btns === 'string') { var x0 = btns; btns = extra; extra = x0; }
+    var m = $('plMsg'), h = '<div class="mt">' + esc(t) + '</div><div class="md">' + esc(d) + (extra || '') + '</div><div class="mb">', i;
     for (i = 0; i < btns.length; i++) { h += btnHtml('', btns[i][0], i === 0 ? 'pri' : ''); }
     m.innerHTML = h + '</div>'; m.style.display = 'block';
     var els = m.querySelectorAll('.btn');
