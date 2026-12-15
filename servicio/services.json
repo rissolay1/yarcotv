@@ -1,0 +1,10 @@
+{
+  "id": "com.yarcotv.app.service",
+  "description": "YarcoTV - celular y proxy de video",
+  "services": [
+    {
+      "name": "com.yarcotv.app.service",
+      "description": "YarcoTV - celular y proxy de video"
+    }
+  ]
+}
