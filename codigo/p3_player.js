@@ -60,7 +60,56 @@
     var al = (userInfo && userInfo.allowed_output_formats) || [];
     return (al.length && al.indexOf('m3u8') < 0 && al.indexOf('ts') >= 0) ? 'ts' : 'm3u8';
   }
-  function isMkv(it) { return /^(mkv|webm)$/i.test(String((P && P.info && P.info.ext) || it.ext || '')); }
+  function isMkv(it) { if (P && P.it === it && P.notMkv) { return false; } return /^(mkv|webm)$/i.test(String((P && P.info && P.info.ext) || it.ext || '')); }
+  /* enlace que se le pasa al servicio de la TV: si el archivo dice .mkv pero por dentro no lo es, se marca
+     para que el servicio no lo trate como MKV (los servicios hasta la 2.1.7 se caian con esos archivos) */
+  function svcUrl(it) { return directUrl(it) + (P && P.it === it && P.notMkv ? '#c=' + P.notMkv : ''); }
+  /* formato real del archivo (se leen sus primeros bytes una vez y se recuerda) */
+  function ctrKey(it) { return SRC + '|' + it.t + ':' + it.id; }
+  /* por lista: cuantos .mkv resultaron ser MP4 (falsos) y cuantos MKV de verdad */
+  function mkvStat() { return LS.get('yv_mkvst_' + SRC, { f: 0, r: 0 }); }
+  function mkvLearn(c) { var m = mkvStat(); if (c === 'mkv') { m.r++; } else { m.f++; } LS.set('yv_mkvst_' + SRC, m); }
+  function ctrSave(it, c) { var m = LS.get('yv_ctr', {}), n = 0, q; m[ctrKey(it)] = c; for (q in m) { if (m.hasOwnProperty(q)) { n++; } } if (n > 400) { m = {}; m[ctrKey(it)] = c; } LS.set('yv_ctr', m); }
+  /* el servicio se cayo abriendo este .mkv por el proxy: se recuerda para no volver a usar ese camino */
+  function pxDied(why, viaProxy) {
+    log('el servicio de la TV no responde (' + why + '): se reinicia');
+    PX.ok = false; PX.why = 'se reinicia'; pxRestart();
+    if (P && !P.live && viaProxy && /^(mkv|webm)$/i.test(String(P.it.ext || '')) && !P.notMkv) { P.notMkv = 'x'; ctrSave(P.it, 'x'); mkvLearn('x'); }
+  }
+  function sniffCtr(it, cb) {
+    var mem = LS.get('yv_ctr', {}), k = ctrKey(it);
+    if (mem[k]) { cb(mem[k]); return; }
+    /* cuando la lista ya es clara (3 o mas archivos iguales), no se gasta otra conexion en mirar */
+    var st0 = mkvStat();
+    if (st0.f >= 3 && st0.r === 0) { cb('x'); return; }
+    if (st0.r >= 3 && st0.f === 0) { cb('mkv'); return; }
+    var x = new XMLHttpRequest(), done = false, tm = 0;
+    function end(c) {
+      if (done) { return; } done = true; clearTimeout(tm); try { x.abort(); } catch (e) {}
+      if (c !== '?') { ctrSave(it, c); mkvLearn(c); }
+      /* sin respuesta: si en esta lista los .mkv suelen ser MP4, se toma como MP4 */
+      else { var st = mkvStat(); if (st.f > 0 && st.r === 0) { c = 'x'; } }
+      cb(c);
+    }
+    function look() {
+      var t = ''; try { t = x.responseText || ''; } catch (e) { return; }
+      if (t.length < 8) { return; }
+      var b0 = t.charCodeAt(0) & 255, b1 = t.charCodeAt(1) & 255, b2 = t.charCodeAt(2) & 255, b3 = t.charCodeAt(3) & 255, ft = t.substr(4, 4);
+      if (b0 === 0x1A && b1 === 0x45 && b2 === 0xDF && b3 === 0xA3) { end('mkv'); }
+      else if (ft === 'ftyp' || ft === 'moov' || ft === 'mdat' || ft === 'free') { end('mp4'); }
+      else if (b0 === 0x47) { end('ts'); }
+      else { end('?'); }
+    }
+    try {
+      x.open('GET', directUrl(it), true);
+      try { x.overrideMimeType('text/plain; charset=x-user-defined'); } catch (e1) {}
+      /* sin cabecera Range: asi no hace falta permiso previo (CORS) y se corta al llegar los primeros bytes */
+      x.onreadystatechange = function () { if (x.readyState >= 3) { look(); } if (x.readyState === 4 && !done) { end('?'); } };
+      x.onerror = function () { end('?'); };
+      x.send(null);
+    } catch (e3) { end('?'); return; }
+    tm = setTimeout(function () { end('?'); }, 4000);
+  }
   var BAD_OLD = /^(ac3|eac3|e-ac-3|dts|truehd|mlp|opus|vorbis|flac|pcm)/, BAD_OLD_MKV = /^(eac3|e-ac-3|truehd|mlp|opus)/, BAD_NEW = /^(dts|truehd|mlp|opus|vorbis|flac)/;
   function audioBad(it, info) {
     var c = String((info && info.acodec) || it.acodec || '').toLowerCase(); if (!c) { return false; }
@@ -145,14 +194,20 @@
     function go(info) {
       if (started || P !== me) { return; } started = true;
       if (info) { P.info = info; if (info.dur > 60) { P.dur = info.dur; } }
+      if (P.notMkv) { log(P.notMkv === 'x' ? 'este .mkv no pasa por el servicio (antes lo hizo caer)' : 'el archivo dice .mkv pero es ' + P.notMkv + ': no pasa por el servicio'); }
       P.mode = firstMode(it, info); P.route = firstRoute(it);
       P.tried[P.mode === 'fluido' ? 'fluido' : P.route] = 1;
       log('abrir ' + it.t + ' ' + (it.ext || '') + ' audio:' + ((info && info.acodec) || it.acodec || '?') + ' -> ' + P.mode + (P.mode === 'normal' ? '/' + P.route : '') + (startAt > 3 ? ' desde ' + fmtTime(startAt) : ''));
       buildBtns();
       openAt(startAt || 0, 'inicio');
     }
-    if (it.t === 'movie' && !acct.m3u) { vodInfo(it.id, go, function () { go(null); }); setTimeout(function () { go(INFO['m' + it.id] || null); }, 3500); }
-    else { go(null); }
+    var want = 1 + (it.t === 'movie' && !acct.m3u ? 1 : 0), got = 0, inf0 = null;
+    function part(info) { if (info) { inf0 = info; } if (++got >= want) { go(inf0); } }
+    /* archivos .mkv: antes de usar el servicio se confirma que de verdad sean MKV */
+    if (/^(mkv|webm)$/i.test(String(it.ext || '')) && PX.ok && !acct.m3u) { sniffCtr(it, function (c) { if (P === me && (c === 'mp4' || c === 'ts' || c === 'x')) { P.notMkv = c; } part(null); }); }
+    else { part(null); }
+    if (it.t === 'movie' && !acct.m3u) { vodInfo(it.id, part, function () { part(null); }); }
+    setTimeout(function () { go(inf0 || (it.t === 'movie' ? INFO['m' + it.id] || null : null)); }, 4500);
   }
 
   /* ---------- abrir un canal ---------- */
@@ -209,7 +264,7 @@
       url = pxBase() + '/fl?u=' + enc(directUrl(it)) + '&t=' + P.off + '&a=' + (P.a >= 0 ? P.a : 0) + '&f=mp4' + (flSubOk() && P.fsb >= 0 ? '&s=' + P.fsb : '');
     } else {
       P.off = 0; P.seekTo = t > 3 ? t : 0;
-      url = P.route === 'proxy' ? pxBase() + '/v?u=' + enc(directUrl(it)) + (isMkv(it) ? '&sk=' + (P.sk == null ? -1 : P.sk) : '') : directUrl(it);
+      url = P.route === 'proxy' ? pxBase() + '/v?u=' + enc(svcUrl(it)) + (isMkv(it) ? '&sk=' + (P.sk == null ? -1 : P.sk) : '') : directUrl(it);
     }
     log((P.live ? 'canal ' + P.fmt : P.mode + (P.mode === 'normal' ? '/' + P.route : '')) + ' (' + why + ')' + (t > 3 ? ' en ' + fmtTime(t) : ''));
     vSet(url, seq);
@@ -250,7 +305,8 @@
     }
     if (P.mode === 'normal') {
       var subs = P.sk != null && P.sk >= 0;
-      if (P.route === 'direct' && PX.ok && !P.tried.proxy) { P.tried.proxy = 1; P.route = 'proxy'; openAt(t, 'otra'); return; }
+      if (P.route === 'proxy') { var fseq = P.seq; xhr(pxBase() + '/ping', 2500, function () {}, function () { if (P && P.seq >= fseq) { pxDied('al fallar el video', true); } }); }
+      if (P.route === 'direct' && PX.ok && !P.tried.proxy && !P.notMkv) { P.tried.proxy = 1; P.route = 'proxy'; openAt(t, 'otra'); return; }
       if (P.route === 'proxy' && !P.tried.direct && !subs) { P.tried.direct = 1; P.route = 'direct'; openAt(t, 'otra'); return; }
       if (flAvail() && !P.tried.fluido) {
         P.tried.fluido = 1; P.mode = 'fluido';
@@ -276,6 +332,15 @@
         if (P.pst && P.pst.dataAgo >= 0 && P.pst.dataAgo < 4000 && el < 70000) { lim = Math.max(lim, el + 3000); }
       }
       if (!P.live && !P.gotData && P.route === 'direct' && P.mode === 'normal' && el > 15000) { fail('el proveedor no envió datos en ' + Math.round(el / 1000) + ' s'); return; }
+      /* el servicio de la TV dejo de responder: se sigue sin el (conexion directa) y se vuelve a arrancar */
+      if (!P.live && (P.mode === 'fluido' || P.route === 'proxy') && !P.gotData && el > 7000 && P.pxChk !== seq) {
+        P.pxChk = seq; var wasPx = P.mode === 'normal' && P.route === 'proxy';
+        xhr(pxBase() + '/ping', 2500, function () {}, function () {
+          if (!P || P.seq !== seq) { return; }
+          pxDied('al abrir', wasPx); log('se abre directo');
+          P.mode = 'normal'; P.route = 'direct'; P.tried.direct = 1; P.tried.fluido = 1; P.tried.proxy = 1; openAt(P.opening ? P.opening.t : ct(), 'otra');
+        });
+      }
       if (el > lim) { fail('no empezó en ' + Math.round(el / 1000) + ' s'); return; }
       if (el > 9000) { spinTx(P.live ? 'El canal tarda en responder…' : 'Cargando… puede tardar unos segundos'); }
     } else if (P.seekP) {
@@ -667,7 +732,7 @@
   }
   function subsInfoGet(n) {
     var me = P; if (!P || !PX.ok) { return; }
-    xhr(pxBase() + '/info?u=' + enc(directUrl(P.it)), 3000, function (t) {
+    xhr(pxBase() + '/info?u=' + enc(svcUrl(P.it)), 3000, function (t) {
       if (P !== me) { return; }
       var o = null; try { o = JSON.parse(t); } catch (e) {}
       if (!o || o.pending || (!o.mkv && n < 4)) { if (n < 8) { setTimeout(function () { subsInfoGet(n + 1); }, 1500); } return; }

@@ -1,5 +1,5 @@
 {
   "version": "1.0.0",
-  "latest": "2.1.7",
-  "notas": "Continuar viendo y Mi lista solo muestran peliculas y series que existen en la lista IPTV activa."
+  "latest": "2.1.8",
+  "notas": "Las películas que dicen .mkv pero son MP4 ya no se quedan cargando (webOS 3 y más nuevas). El servicio de la TV se reinicia solo si se cae."
 }

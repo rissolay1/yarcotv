@@ -138,6 +138,8 @@ function onCancel(message) { delete subs[message.uniqueToken]; stopIfIdle(); }
    - Anota cada respuesta (sin usuario ni contrasena) para el diagnostico. */
 var https = require('https');
 var urlm = require('url');
+/* red de seguridad: un error en una peticion no debe apagar todo el servicio */
+process.on('uncaughtException', function (e) { try { plogAdd('error interno: ' + (e && e.message)); } catch (e2) {} });
 var PPORT = 9198, pserver = null, psubs = {}, pcur = null, plog = [], pseq = 0, pT0 = Date.now();
 var pcut = {}, pparallel = {};
 function plogAdd(s) { plog.push(Math.round((Date.now() - pT0) / 100) / 10 + 's ' + s); if (plog.length > 80) { plog.shift(); } }
@@ -624,7 +626,8 @@ function upstream(req, res, target, range, id, splice, sk) {
         flowing = true;
         if (splice < 0) { try { res.writeHead(st, h); } catch (e) { try { r.abort(); } catch (e2) {} return; } }
         var pt = mkvPatches(cc, sk), p0 = pos0, k;
-        if (cc.mk && !cc.mkLogged) { cc.mkLogged = true; plogAdd('#' + id + ' MKV: ' + cc.mk.subs.length + ' pista(s) de subtitulos' + (sk === null ? '' : (sk < 0 ? ' ocultas' : ', se deja la ' + (sk + 1))) + ' · indice: ' + cc.mk.fixWhy); }
+        if (cc.mk && cc.mk.notMkv && !cc.mkLogged) { cc.mkLogged = true; plogAdd('#' + id + ' el archivo dice .mkv pero no es MKV: se envia tal cual'); }
+        if (cc.mk && !cc.mk.notMkv && !cc.mkLogged) { cc.mkLogged = true; plogAdd('#' + id + ' MKV: ' + cc.mk.subs.length + ' pista(s) de subtitulos' + (sk === null ? '' : (sk < 0 ? ' ocultas' : ', se deja la ' + (sk + 1))) + ' · indice: ' + cc.mk.fixWhy); }
         for (k = 0; k < hold.length; k++) { var hb = patchChunk(pt, p0, hold[k]); p0 += hold[k].length; if (!res.write(hb)) { up.pause(); res.once('drain', function () { up.resume(); }); } }
         hold = null;
       }
@@ -936,7 +939,7 @@ function onProxy(message) {
     if (!pkeep && svc && svc.activityManager && svc.activityManager.create) {
       try { svc.activityManager.create('yarcotvProxy', function (a) { pkeep = a; }); } catch (e) {}
     }
-    message.respond({ returnValue: true, port: PPORT, ver: 6, ff: FF.why });
+    message.respond({ returnValue: true, port: PPORT, ver: 7, ff: FF.why });
   });
 }
 function onProxyCancel(message) {
