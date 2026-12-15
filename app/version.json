@@ -1,5 +1,5 @@
 {
   "version": "1.0.0",
-  "latest": "2.1.8",
-  "notas": "Las películas que dicen .mkv pero son MP4 ya no se quedan cargando (webOS 3 y más nuevas). El servicio de la TV se reinicia solo si se cae."
+  "latest": "2.1.9",
+  "notas": "En TVs con webOS 3 las películas se abren en modo fluido, como en webOS 2 (antes se quedaban cargando)."
 }

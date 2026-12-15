@@ -3,7 +3,7 @@
    El servicio de la TV (proxy y modo fluido con FFmpeg) se usa tal cual, sin cambios. */
 (function () {
   'use strict';
-  var VERSION = '2.1.8';
+  var VERSION = '2.1.9';
   var UPD_BASE = 'https://raw.githubusercontent.com/rissolay1/yarcotv/main/app/';
   var OLD_VER = '1.1.12', OLD_BASE = 'https://raw.githubusercontent.com/rissolay1/rissotv/7adda30/yarco/app/';
   var K = { L: 37, U: 38, R: 39, D: 40, OK: 13, BACK: 461, ESC: 27, BS: 8, PLAY: 415, PAUSE: 19, PP: 10252, STOP: 413, FF: 417, RW: 412,
@@ -124,12 +124,13 @@
     return n || 0;
   }
   var LEGACY = null;
-  /* TV antigua (webOS 1.x / 2.x): su reproductor falla al retomar y adelantar archivos grandes; ahi el modo fluido va primero */
+  /* TV antigua (webOS 1.x, 2.x y 3.x): su reproductor falla con muchos archivos; ahi el modo fluido va primero
+     (en webOS 3.0 las peliculas se quedaban cargando en modo normal) */
   function isLegacy() {
     if (LEGACY !== null) { return LEGACY; }
     if (window.RT_LEGACY_TEST != null) { LEGACY = !!window.RT_LEGACY_TEST; return LEGACY; }
     var v = webosMajor(), model = String(devInfo().modelName || '');
-    LEGACY = (v > 0 && v < 3) || /^\d{2}(UB|UF|UG|LF)/i.test(model) || (!v && /AppleWebKit\/53[0-8]/.test(navigator.userAgent || '') && typeof PalmServiceBridge !== 'undefined');
+    LEGACY = (v > 0 && v <= 3) || /^\d{2}(UB|UF|UG|LF)/i.test(model) || (!v && /AppleWebKit\/53[0-8]/.test(navigator.userAgent || '') && typeof PalmServiceBridge !== 'undefined');
     return LEGACY;
   }
 
