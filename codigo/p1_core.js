@@ -3,7 +3,7 @@
    El servicio de la TV (proxy y modo fluido con FFmpeg) se usa tal cual, sin cambios. */
 (function () {
   'use strict';
-  var VERSION = '2.1.11';
+  var VERSION = '2.1.12';
   var UPD_BASE = 'https://raw.githubusercontent.com/rissolay1/yarcotv/main/app/';
   var OLD_VER = '1.1.12', OLD_BASE = 'https://raw.githubusercontent.com/rissolay1/rissotv/7adda30/yarco/app/';
   var K = { L: 37, U: 38, R: 39, D: 40, OK: 13, BACK: 461, ESC: 27, BS: 8, PLAY: 415, PAUSE: 19, PP: 10252, STOP: 413, FF: 417, RW: 412,
@@ -117,7 +117,23 @@
     } catch (e2) { if (cb) { cb(null); } return null; }
   }
   function devInfo() { try { var d = window.PalmSystem && window.PalmSystem.deviceInfo; return (typeof d === 'string' ? JSON.parse(d) : d) || {}; } catch (e) { return {}; } }
+  /* version de webOS. OJO: en webOS 3.0 la TV entrega el numero de firmware (p. ej. 05.70.55) donde deberia ir
+     la version, y la app la confundia con webOS 5. Se usa primero el navegador de la TV, que no engaña:
+     Chrome 38 = webOS 3.0, Chrome 53 = webOS 3.5/4, Chrome 68 = webOS 5, Chrome 79 = webOS 6; sin Chrome = webOS 1/2.
+     Despues el año del modelo (UH/LH = 2016 = webOS 3.0). */
+  function chromeMajor() { var m = /Chrome\/(\d+)/.exec(navigator.userAgent || ''); return m ? parseInt(m[1], 10) : 0; }
+  function modelWebos() {
+    var md = String(devInfo().modelName || '').toUpperCase();
+    if (/^\d{2}(LB|UB)/.test(md)) { return 1; }
+    if (/^\d{2}(LF|UF|EF|EG)/.test(md)) { return 2; }
+    if (/^\d{2}(LH|UH|SH)|^OLED\d{2}[BCEG]6/.test(md)) { return 3; }
+    return 0;
+  }
   function webosMajor() {
+    var mw = modelWebos(); if (mw) { return mw; }
+    var cr = chromeMajor();
+    if (cr) { return cr <= 38 ? 3 : cr <= 53 ? 4 : cr <= 68 ? 5 : cr <= 79 ? 6 : 7; }
+    if (/Web0S|webOS/i.test(navigator.userAgent || '') && /AppleWebKit\/53[0-8]/.test(navigator.userAgent || '') && typeof PalmServiceBridge !== 'undefined') { return 2; }
     var d = devInfo(), v = d.platformVersionMajor != null ? d.platformVersionMajor : (d.platformVersion || d.version || '');
     var n = parseInt(String(v), 10);
     if (!n) { var m = /Web0S[\/ ]?(\d+)/i.exec(navigator.userAgent || ''); n = m ? parseInt(m[1], 10) : 0; }
@@ -130,7 +146,7 @@
     if (LEGACY !== null) { return LEGACY; }
     if (window.RT_LEGACY_TEST != null) { LEGACY = !!window.RT_LEGACY_TEST; return LEGACY; }
     var v = webosMajor(), model = String(devInfo().modelName || '');
-    LEGACY = (v > 0 && v <= 3) || /^\d{2}(UB|UF|UG|LF)/i.test(model) || (!v && /AppleWebKit\/53[0-8]/.test(navigator.userAgent || '') && typeof PalmServiceBridge !== 'undefined');
+    LEGACY = (v > 0 && v <= 3) || /^\d{2}(UB|UF|UG|LF|UH|LH|SH)/i.test(model) || (chromeMajor() > 0 && chromeMajor() <= 38) || (!v && /AppleWebKit\/53[0-8]/.test(navigator.userAgent || '') && typeof PalmServiceBridge !== 'undefined');
     return LEGACY;
   }
 

@@ -1,5 +1,5 @@
 {
   "version": "1.0.0",
-  "latest": "2.1.11",
-  "notas": "Las películas ya no se quedan cargando en TVs que bloquean el inicio del video con sonido: el video queda habilitado con el primer botón del control y, si la TV igual lo bloquea, empieza en silencio y el sonido vuelve con cualquier botón."
+  "latest": "2.1.12",
+  "notas": "Arreglo para TVs con webOS 3.0 (modelos 2016 como la UH6350): la app confundía el número de software de la TV (05.70.55) con webOS 5 y no usaba el modo fluido. Ahora la detecta bien y reproduce igual que en webOS 2."
 }

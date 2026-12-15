@@ -393,7 +393,7 @@
     msgShow('No se pudo reproducir', !PX.ok ? 'La TV no pudo abrir este video y el servicio de YarcoTV no responde. Apaga y prende la TV; si sigue igual, vuelve a instalar YarcoTV.' :
       (noNet ? 'No llegaron datos del proveedor a esta TV por ningún camino. Prueba otra película o de nuevo en un momento; si en el celular con el mismo wifi funciona, mándame foto de este aviso.' :
       ((tvSide ? 'La TV no pudo abrir este video.' : 'El proveedor no entregó este video.') + ' Prueba de nuevo en un momento.')),
-      '<div style="margin-top:14px;font-size:80%;opacity:.8;line-height:1.5">Detalle (' + esc(VERSION) + ' · webOS ' + (webosMajor() || '?') + ' / ' + esc((/(Chrome|AppleWebKit)\/\d+/.exec(navigator.userAgent || '') || ['?'])[0]) + (P.blockN ? ' / bloqueos ' + P.blockN : '') + (isLegacy() ? ' · TV antigua' : '') +
+      '<div style="margin-top:14px;font-size:80%;opacity:.8;line-height:1.5">Detalle (' + esc(VERSION) + ' · webOS ' + (webosMajor() || '?') + ' / ' + esc(String(devInfo().modelName || '') + ' ' + ((/Chrome\/\d+/.exec(navigator.userAgent || '') || /AppleWebKit\/\d+/.exec(navigator.userAgent || '') || ['?'])[0])) + (P.blockN ? ' / bloqueos ' + P.blockN : '') + (isLegacy() ? ' · TV antigua' : '') +
       ' · servicio: ' + esc(PX.ok ? 'listo v' + PX.ver : PX.why) + ' · fluido: ' + (flAvail() ? 'sí' : 'no') + '):<br>' + esc((P.hist || [why]).join(' → ')) + '<span class="pxlog"></span></div>',
       [['Reintentar', function () { P.tried = {}; P.waitPx = false; P.pxWasDead = false; P.hist = []; P.mode = firstMode(P.it, P.info); P.route = firstRoute(P.it); P.tried[P.mode === 'fluido' ? 'fluido' : P.route] = 1; openAt(t, 'inicio'); }],
         ['Volver', exitPlayer]]);
