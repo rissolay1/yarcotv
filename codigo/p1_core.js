@@ -3,7 +3,7 @@
    El servicio de la TV (proxy y modo fluido con FFmpeg) se usa tal cual, sin cambios. */
 (function () {
   'use strict';
-  var VERSION = '2.1.6';
+  var VERSION = '2.1.7';
   var UPD_BASE = 'https://raw.githubusercontent.com/rissolay1/yarcotv/main/app/';
   var OLD_VER = '1.1.12', OLD_BASE = 'https://raw.githubusercontent.com/rissolay1/rissotv/7adda30/yarco/app/';
   var K = { L: 37, U: 38, R: 39, D: 40, OK: 13, BACK: 461, ESC: 27, BS: 8, PLAY: 415, PAUSE: 19, PP: 10252, STOP: 413, FF: 417, RW: 412,
@@ -226,7 +226,7 @@
   function toggleFav(it) {
     var i = favIdx(it);
     if (i >= 0) { favs.splice(i, 1); toast('Quitado de Mi lista'); }
-    else { favs.unshift(slim(it)); if (favs.length > 200) { favs.length = 200; } toast('Agregado a Mi lista'); }
+    else { favs.unshift(slim(it)); if (favs.length > 200) { favs.length = 200; } verMark(it, 1); toast('Agregado a Mi lista'); }
     LS.set('rt_fav_' + prof.id + '_' + SRC, favs);
     return i < 0;
   }
@@ -234,6 +234,7 @@
     var s = slim(it), k = itKey(s), i;
     for (i = 0; i < hist.length; i++) { if (itKey(hist[i]) === k) { hist.splice(i, 1); break; } }
     hist.unshift(s); if (hist.length > 30) { hist.length = 30; }
+    verMark(s, 1);
     LS.set('rt_hist_' + prof.id + '_' + SRC, hist);
   }
   function remHist(it) {

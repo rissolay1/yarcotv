@@ -3,7 +3,7 @@
    El servicio de la TV (proxy y modo fluido con FFmpeg) se usa tal cual, sin cambios. */
 (function () {
   'use strict';
-  var VERSION = '2.1.6';
+  var VERSION = '2.1.7';
   var UPD_BASE = 'https://raw.githubusercontent.com/rissolay1/yarcotv/main/app/';
   var OLD_VER = '1.1.12', OLD_BASE = 'https://raw.githubusercontent.com/rissolay1/rissotv/7adda30/yarco/app/';
   var K = { L: 37, U: 38, R: 39, D: 40, OK: 13, BACK: 461, ESC: 27, BS: 8, PLAY: 415, PAUSE: 19, PP: 10252, STOP: 413, FF: 417, RW: 412,
@@ -226,7 +226,7 @@
   function toggleFav(it) {
     var i = favIdx(it);
     if (i >= 0) { favs.splice(i, 1); toast('Quitado de Mi lista'); }
-    else { favs.unshift(slim(it)); if (favs.length > 200) { favs.length = 200; } toast('Agregado a Mi lista'); }
+    else { favs.unshift(slim(it)); if (favs.length > 200) { favs.length = 200; } verMark(it, 1); toast('Agregado a Mi lista'); }
     LS.set('rt_fav_' + prof.id + '_' + SRC, favs);
     return i < 0;
   }
@@ -234,6 +234,7 @@
     var s = slim(it), k = itKey(s), i;
     for (i = 0; i < hist.length; i++) { if (itKey(hist[i]) === k) { hist.splice(i, 1); break; } }
     hist.unshift(s); if (hist.length > 30) { hist.length = 30; }
+    verMark(s, 1);
     LS.set('rt_hist_' + prof.id + '_' + SRC, hist);
   }
   function remHist(it) {
@@ -953,12 +954,75 @@
     });
   }
 
+  /* ---------- solo se muestra lo que existe en la lista activa ----------
+     Continuar viendo y Mi lista se comprueban contra el proveedor de la lista activa (una consulta corta por titulo).
+     Lo que no esta en esta lista no se muestra. */
+  var VER = { src: '', ok: {}, busy: false };
+  var VER_DAY = 86400000;
+  function verLoad() { if (VER.src !== SRC) { var o = LS.get('yv_ver_' + SRC, null); VER = { src: SRC, ok: (o && o.ok) || {}, busy: false }; } }
+  function verSave() { LS.set('yv_ver_' + SRC, { ok: VER.ok }); }
+  function verKind(it) { return it && (it.t === 'movie' || it.t === 'series' || (it.t === 'url' && !it.live)); }
+  /* 1 = esta en la lista, -1 = no esta, 0 = sin comprobar */
+  function verState(it) { if (!verKind(it)) { return 1; } verLoad(); var v = VER.ok[itKey(it)]; return v ? v[0] : 0; }
+  function verShown(it) { return verState(it) === 1; }
+  function verMark(it, st) { if (!verKind(it)) { return; } verLoad(); VER.ok[itKey(it)] = [st, now()]; verSave(); }
+  function favShown() { var o = [], i; for (i = 0; i < favs.length; i++) { if (verShown(favs[i])) { o.push(favs[i]); } } return o; }
+  function m3uHas(url) {
+    if (!M3U) { return 0; }
+    var kinds = ['movie', 'series'], k, c, j, b;
+    for (k = 0; k < kinds.length; k++) { b = M3U[kinds[k]]; if (!b) { continue; } for (c = 0; c < b.cats.length; c++) { var g = b.map[b.cats[c].id] || []; for (j = 0; j < g.length; j++) { if (g[j].url === url) { return 1; } } } }
+    return -1;
+  }
+  /* respuesta del proveedor: el titulo existe si trae datos; si llega vacia ({} o info:[]), no esta en esta lista */
+  function verAnswer(it, d) {
+    if (!d || typeof d !== 'object') { return 0; }
+    var inf = d.info, hasInfo = inf && typeof inf === 'object' && inf.length === undefined && (inf.name || inf.plot || inf.cover || inf.movie_image || inf.duration || inf.genre || inf.releasedate || inf.releaseDate);
+    if (it.t === 'movie') { return (d.movie_data && d.movie_data.stream_id) || hasInfo ? 1 : -1; }
+    var eps = d.episodes, hasEps = false, k;
+    if (eps) { if (eps.length !== undefined) { hasEps = eps.length > 0; } else { for (k in eps) { if (eps.hasOwnProperty(k)) { hasEps = true; break; } } } }
+    return hasEps || hasInfo ? 1 : -1;
+  }
+  function verRun() {
+    verLoad();
+    if (VER.busy || !acct) { return; }
+    var list = hist.concat(favs), todo = [], seen = {}, i, t = now();
+    for (i = 0; i < list.length; i++) {
+      var it = list[i]; if (!verKind(it)) { continue; }
+      var k = itKey(it); if (seen[k]) { continue; } seen[k] = 1;
+      var v = VER.ok[k]; if (!v || t - v[1] > VER_DAY) { todo.push(it); }
+    }
+    if (!todo.length) { return; }
+    VER.busy = true; var src = SRC, changed = false, n = 0;
+    function fin() {
+      if (SRC !== src) { return; }
+      VER.busy = false; verSave();
+      if (changed) { log('Continuar viendo y Mi lista: revisados ' + n + ' títulos de esta lista'); verRefresh(); }
+    }
+    function one() {
+      if (SRC !== src || !acct) { VER.busy = false; return; }
+      if (n >= todo.length || n >= 40) { fin(); return; }
+      var it = todo[n++], k = itKey(it), before = VER.ok[k] ? VER.ok[k][0] : 0;
+      function put(st) { if (st !== 0) { VER.ok[k] = [st, now()]; if (st !== before) { changed = true; } } else if (!before) { VER.ok[k] = [1, now() - VER_DAY + 600000]; changed = true; } setTimeout(one, 60); }
+      if (it.t === 'url') { put(m3uHas(it.url)); return; }
+      if (acct.m3u) { put(0); return; }
+      getJSON(apiUrl(it.t === 'movie' ? 'get_vod_info' : 'get_series_info', (it.t === 'movie' ? '&vod_id=' : '&series_id=') + enc(it.id)), 15000,
+        function (d) { put(verAnswer(it, d)); }, function () { put(0); });
+    }
+    one();
+  }
+  /* si cambio lo que se puede mostrar, se vuelve a dibujar Inicio o Mi lista (solo si se estan viendo) */
+  function verRefresh() {
+    if (SCR !== MAIN || navOpen) { return; }
+    if (VIEWID === 'home' || VIEWID === 'mylist') { openView(VIEWID); }
+  }
+
   /* ---------- Inicio: portada grande y filas (como Netflix) ---------- */
   var ROWH = 400, CW = 224;
   function contList() {
     var o = [], i;
     for (i = 0; i < hist.length && o.length < 20; i++) {
       var h = hist[i];
+      if (!verShown(h)) { continue; }
       if (h.t === 'movie' && getPos(h) > 0) { o.push(h); } else if (h.t === 'series') { o.push(h); } else if (h.t === 'url' && !h.live && getPos(h) > 0) { o.push(h); }
     }
     return o;
@@ -970,7 +1034,8 @@
     var rowsIn = vw.querySelector('.rowsIn'), bgs = vw.querySelectorAll('.hbg'), bgi = 0, rows = [], dead = false, hT = 0, hT2 = 0, heroIt = null, blurred = false;
     var cw = contList();
     if (cw.length) { rows.push({ key: 'cont', t: 'Continuar viendo', items: cw, cont: true }); }
-    if (favs.length) { rows.push({ key: 'fav', t: 'Mi lista', items: favs.slice(0, 40) }); }
+    var fsh = favShown(); if (fsh.length) { rows.push({ key: 'fav', t: 'Mi lista', items: fsh.slice(0, 40) }); }
+    setTimeout(verRun, 1500);
     function catRow(kind, c) { return { key: kind + ':' + c.id, t: c.name, sub: kind === 'series' ? 'Series' : '', load: function (cb) { getItems(kind, c.id, function (l) { cb(l.slice(0, 40)); }, function () { cb([]); }); } }; }
     var pend = 2, mc = [], sc = [];
     function built() {
@@ -1249,7 +1314,8 @@
   /* ---------- Mi lista ---------- */
   VIEWS.mylist = function (vw) {
     vw.innerHTML = '<div class="xT">Mi lista<span></span></div><div class="grid sGrid"><div class="gridIn tf"></div></div>';
-    var G = new Grid(vw.querySelector('.gridIn'), 7, 248, 356, gcell, 3), blurred = false;
+    var G = new Grid(vw.querySelector('.gridIn'), 7, 248, 356, gcell, 3), blurred = false, favs = favShown();
+    setTimeout(verRun, 800);
     vw.querySelector('.xT span').textContent = favs.length ? favs.length + ' títulos' : '';
     G.onOk = function (i) { openItem(favs[i], favs, i); };
     G.onHover = function (i) { G.f = i; G.active = true; G.paint(); };
