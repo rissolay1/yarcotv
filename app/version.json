@@ -1,5 +1,5 @@
 {
   "version": "1.0.0",
-  "latest": "2.1.5",
-  "notas": "Subtitulos sin idioma ya no salen como (NULL): se muestra el idioma si la pista lo trae, o Subtitulos 1, 2, 3. El cambio de audio en modo normal espera a que el video arranque."
+  "latest": "2.1.6",
+  "notas": "Continuar viendo, Mi lista y el punto donde te quedaste ahora son de cada lista IPTV. Videos 4K: al cambiar idioma o subtitulos ya no queda la pantalla negra (si pasa, se reabre solo)."
 }

@@ -25,8 +25,13 @@
   }
   function vPlay() { try { var p = V.play(); if (p && p.catch) { p.catch(function () {}); } } catch (e) {} }
   function vSet(url, seq) {
+    /* en TVs antiguas, un video pesado (4K / HEVC) tarda en soltar el decodificador de imagen:
+       si el nuevo se abre antes, suena pero se ve negro. Se libera el anterior y se espera un poco mas */
+    var heavy = isLegacy() && P && !P.live && (V.videoWidth > 1920 || V.videoHeight > 1088 || P.heavy);
+    if (heavy) { P.heavy = true; }
+    if (typeof WT !== 'undefined' && WT.mid) { var om = WT.mid; WT.mid = null; try { luna('luna://com.webos.media/unload', { mediaId: om }, function () {}); } catch (eu) {} }
     vClear();
-    var wait = Math.max(0, 250 - (now() - lastClear));
+    var wait = Math.max(0, (heavy ? 1500 : 250) - (now() - lastClear));
     setTimeout(function () {
       if (!P || P.seq !== seq) { return; }
       V.style.display = 'block';
@@ -124,7 +129,7 @@
     msgHide(); sideClose();
     P = newP(it, list, idx, false);
     if (it.t === 'episode' && it.ser) {
-      LS.set('yt_last_' + it.ser.id, { s: it.season, e: it.epnum });
+      LS.set(lastKey(it.ser.id), { s: it.season, e: it.epnum });
       addHist({ t: 'series', id: it.ser.id, name: it.ser.name, icon: it.ser.icon, backdrop: it.ser.backdrop });
       $('plTitle').textContent = titleOf(it.ser.name);
       $('plSub').textContent = 'T' + it.season + ':E' + it.epnum + (epTitle(it) ? '  ·  ' + epTitle(it) : '');
@@ -215,6 +220,15 @@
   /* todo empezo bien */
   function opened() {
     var o = P.opening; P.opening = null; P.played = true; P.progAt = now(); P.okAt = now();
+    if (!P.live) {
+      var bseq = P.seq;
+      setTimeout(function () {
+        if (!P || P.seq !== bseq || P.opening) { return; }
+        if (V.videoWidth > 0) { P.vwSeen = true; P.blackTry = false; if (V.videoWidth > 1920 || V.videoHeight > 1088) { P.heavy = true; } return; }
+        /* antes se veia la imagen y ahora no: se vuelve a abrir una vez, con mas espera */
+        if (P.vwSeen && !P.blackTry) { P.blackTry = true; P.heavy = true; log('sin imagen tras reabrir: se abre de nuevo'); openAt(ct(), 'reconectar'); }
+      }, 4000);
+    }
     spin(false);
     log('reproduciendo (' + Math.round((now() - o.at) / 100) / 10 + ' s)');
     if (P.live) { if (LS.get('yv_livefmt', 'auto') === 'auto') { LS.set(lfKey(), P.fmt); } P.uiT2 = setTimeout(function () { if (P && P.live && !sideIsOpen()) { uiHide(); } }, 4000); }
@@ -330,7 +344,7 @@
     if (d > 300 && c < d - 120 && P.endN < 3) { P.endN++; log('terminó antes de tiempo en ' + fmtTime(c) + ': se sigue'); openAt(c, 'reconectar'); return; }
     setPos(P.it, 0, d);
     var nx = nextIt();
-    if (P.it.t === 'episode' && P.it.ser) { if (nx) { LS.set('yt_last_' + P.it.ser.id, { s: nx.season, e: nx.epnum }); } }
+    if (P.it.t === 'episode' && P.it.ser) { if (nx) { LS.set(lastKey(P.it.ser.id), { s: nx.season, e: nx.epnum }); } }
     if (nx) { nextCount(5); return; }
     if (P.it.t === 'episode' && P.it.ser) { remHist({ t: 'series', id: P.it.ser.id }); } else { remHist(P.it); }
     exitPlayer();

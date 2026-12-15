@@ -371,7 +371,7 @@
       { l: 'Eliminar este perfil', a: function () {
         if (profiles.length < 2) { toast('Debe quedar al menos un perfil'); return; }
         confirmBox('¿Eliminar ' + p.name + '?', 'Se borran su lista y su historial.', 'Eliminar', 'Cancelar', function () {
-          var i = profiles.indexOf(p); profiles.splice(i, 1); saveProfiles(); LS.del('rt_fav_' + p.id); LS.del('rt_hist_' + p.id);
+          var i = profiles.indexOf(p); profiles.splice(i, 1); saveProfiles(); var dk = lsKeys('rt_fav_' + p.id + '_').concat(lsKeys('rt_hist_' + p.id + '_')), di; for (di = 0; di < dk.length; di++) { LS.del(dk[di]); } LS.del('rt_fav_' + p.id); LS.del('rt_hist_' + p.id);
           if (p === prof) { openProfiles(true); } else { profilesMenu(); }
         });
       } }
@@ -489,7 +489,7 @@
         var c = R.cards[k];
         if (!c) {
           var it = R.items[k], opt = {};
-          if (R.cont) { opt.prog = it.t === 'series' ? 0 : progOf(it); if (it.t === 'series') { var le = LS.get('yt_last_' + it.id, null); if (le) { opt.badge = 'T' + le.s + ':E' + le.e; } } }
+          if (R.cont) { opt.prog = it.t === 'series' ? 0 : progOf(it); if (it.t === 'series') { var le = LS.get(lastKey(it.id), null); if (le) { opt.badge = 'T' + le.s + ':E' + le.e; } } }
           var w = mk('div', '', cardHtml(it, opt)); c = w.firstChild; c.style.left = (k * CW) + 'px';
           (function (R2, i2) { c._h = function () { var ri = rows.indexOf(R2); if (ri !== HOME.r) { HOME.r = ri; render(); } R2.f = i2; paintRow(R2, true); focusHero(); }; c._a = function () { this._h(); openIt(R2, i2); }; }(R, k));
           R.strip.appendChild(c); R.cards[k] = c;
@@ -902,7 +902,7 @@
     togC(b, 'pst', !!poster); b.style.backgroundImage = cssUrl(u);
     setTimeout(function () { addC(b, 'on'); }, 30);
   }
-  function serLast(it) { return LS.get('yt_last_' + it.id, null); }
+  function serLast(it) { return LS.get(lastKey(it.id), null); }
   function epFind(o, s, e) { var l = o.eps[String(s)]; if (!l) { return -1; } for (var i = 0; i < l.length; i++) { if (l[i].epnum === e) { return i; } } return -1; }
   function detButtons() {
     var s = $('sDet'), it = DET.it, box = s.querySelector('.dbtns'), b = [], h = '';

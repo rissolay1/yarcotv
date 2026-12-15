@@ -3,7 +3,7 @@
    El servicio de la TV (proxy y modo fluido con FFmpeg) se usa tal cual, sin cambios. */
 (function () {
   'use strict';
-  var VERSION = '2.1.5';
+  var VERSION = '2.1.6';
   var UPD_BASE = 'https://raw.githubusercontent.com/rissolay1/yarcotv/main/app/';
   var OLD_VER = '1.1.12', OLD_BASE = 'https://raw.githubusercontent.com/rissolay1/rissotv/7adda30/yarco/app/';
   var K = { L: 37, U: 38, R: 39, D: 40, OK: 13, BACK: 461, ESC: 27, BS: 8, PLAY: 415, PAUSE: 19, PP: 10252, STOP: 413, FF: 417, RW: 412,
@@ -177,9 +177,39 @@
     }
   }
   function saveProfiles() { LS.set('rt_profiles', profiles); }
+  /* cada lista IPTV guarda aparte lo visto, Mi lista y por donde se quedo */
+  var SRC = 'x';
+  function srcOf(a) {
+    if (!a) { return 'x'; }
+    var s = a.m3u ? 'm3u|' + a.m3u : String(a.host || '').replace(/\/+$/, '').toLowerCase() + '|' + (a.user || ''), h = 5381, i;
+    for (i = 0; i < s.length; i++) { h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; }
+    return 's' + h.toString(36);
+  }
+  function lsKeys(pre) { var o = [], i, k; try { for (i = 0; i < window.localStorage.length; i++) { k = window.localStorage.key(i); if (k && k.indexOf(pre) === 0) { o.push(k); } } } catch (e) {} return o; }
+  /* lo guardado antes de separar por lista pasa a la primera lista que se agrego (la mas antigua) */
+  function srcMigrate() {
+    var m = LS.get('yv_srcmig', null), i, k, ks;
+    if (!m) {
+      var old = accts.length ? accts[accts.length - 1] : (m3uLists.length ? m3uLists[m3uLists.length - 1] : acct);
+      m = { to: srcOf(old), done: false }; LS.set('yv_srcmig', m);
+    }
+    if (m.done || m.to !== SRC) { return; }
+    for (i = 0; i < profiles.length; i++) {
+      k = profiles[i].id;
+      if (LS.get('rt_fav_' + k, null)) { LS.set('rt_fav_' + k + '_' + SRC, LS.get('rt_fav_' + k, [])); LS.del('rt_fav_' + k); }
+      if (LS.get('rt_hist_' + k, null)) { LS.set('rt_hist_' + k + '_' + SRC, LS.get('rt_hist_' + k, [])); LS.del('rt_hist_' + k); }
+    }
+    if (LS.get('rt_pos', null)) { LS.set('rt_pos_' + SRC, LS.get('rt_pos', {})); LS.del('rt_pos'); }
+    if (LS.get('yv_dur', null)) { LS.set('yv_dur_' + SRC, LS.get('yv_dur', {})); LS.del('yv_dur'); }
+    ks = lsKeys('yt_last_');
+    for (i = 0; i < ks.length; i++) { if (/^yt_last_\d+$/.test(ks[i])) { LS.set('yt_last_' + SRC + '_' + ks[i].slice(8), LS.get(ks[i], null)); LS.del(ks[i]); } }
+    m.done = true; LS.set('yv_srcmig', m);
+  }
+  function lastKey(id) { return 'yt_last_' + SRC + '_' + id; }
   function useProfile(p) {
     prof = p; LS.set('yv_lastprof', p.id);
-    favs = LS.get('rt_fav_' + p.id, []); hist = LS.get('rt_hist_' + p.id, []);
+    SRC = srcOf(acct); srcMigrate();
+    favs = LS.get('rt_fav_' + p.id + '_' + SRC, []); hist = LS.get('rt_hist_' + p.id + '_' + SRC, []);
     var o = [], i;
     for (i = 0; i < favs.length; i++) { if (favs[i] && !adultItem(favs[i].name)) { o.push(favs[i]); } }
     favs = o;
@@ -197,30 +227,30 @@
     var i = favIdx(it);
     if (i >= 0) { favs.splice(i, 1); toast('Quitado de Mi lista'); }
     else { favs.unshift(slim(it)); if (favs.length > 200) { favs.length = 200; } toast('Agregado a Mi lista'); }
-    LS.set('rt_fav_' + prof.id, favs);
+    LS.set('rt_fav_' + prof.id + '_' + SRC, favs);
     return i < 0;
   }
   function addHist(it) {
     var s = slim(it), k = itKey(s), i;
     for (i = 0; i < hist.length; i++) { if (itKey(hist[i]) === k) { hist.splice(i, 1); break; } }
     hist.unshift(s); if (hist.length > 30) { hist.length = 30; }
-    LS.set('rt_hist_' + prof.id, hist);
+    LS.set('rt_hist_' + prof.id + '_' + SRC, hist);
   }
   function remHist(it) {
     var k = itKey(it), i;
-    for (i = 0; i < hist.length; i++) { if (itKey(hist[i]) === k) { hist.splice(i, 1); LS.set('rt_hist_' + prof.id, hist); return; } }
+    for (i = 0; i < hist.length; i++) { if (itKey(hist[i]) === k) { hist.splice(i, 1); LS.set('rt_hist_' + prof.id + '_' + SRC, hist); return; } }
   }
   function posKey(it) { return it.t + ':' + (it.t === 'url' ? it.url : it.id); }
-  function getPos(it) { return LS.get('rt_pos', {})[posKey(it)] || 0; }
+  function getPos(it) { return LS.get('rt_pos_' + SRC, {})[posKey(it)] || 0; }
   function setPos(it, sec, dur) {
-    var o = LS.get('rt_pos', {}), k = posKey(it), n = 0, x;
+    var o = LS.get('rt_pos_' + SRC, {}), k = posKey(it), n = 0, x;
     if (sec < 20 || (dur > 0 && sec > dur - 60)) { delete o[k]; } else { o[k] = Math.floor(sec); }
     for (x in o) { if (o.hasOwnProperty(x)) { n++; } }
     if (n > 200) { o = {}; if (sec >= 20) { o[k] = Math.floor(sec); } }
-    LS.set('rt_pos', o);
-    if (dur > 60) { var d = LS.get('yv_dur', {}), m = 0; d[k] = Math.floor(dur); for (x in d) { if (d.hasOwnProperty(x)) { m++; } } if (m > 250) { d = {}; d[k] = Math.floor(dur); } LS.set('yv_dur', d); }
+    LS.set('rt_pos_' + SRC, o);
+    if (dur > 60) { var d = LS.get('yv_dur_' + SRC, {}), m = 0; d[k] = Math.floor(dur); for (x in d) { if (d.hasOwnProperty(x)) { m++; } } if (m > 250) { d = {}; d[k] = Math.floor(dur); } LS.set('yv_dur_' + SRC, d); }
   }
-  function getDur(it) { return LS.get('yv_dur', {})[posKey(it)] || 0; }
+  function getDur(it) { return LS.get('yv_dur_' + SRC, {})[posKey(it)] || 0; }
   function progOf(it) { var p = getPos(it), d = getDur(it) || parseDur(it.dur); return (p > 0 && d > 0) ? clamp(p / d, 0.02, 1) : 0; }
 
   /* ================= imagenes ================= */
