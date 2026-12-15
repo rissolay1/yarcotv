@@ -1,5 +1,5 @@
 {
   "version": "1.0.0",
-  "latest": "2.1.4",
-  "notas": "Magic Remote: las categorias ya no suben y bajan solas y el clic elige la que señalas; la rueda mueve la lista que esta bajo la flecha."
+  "latest": "2.1.5",
+  "notas": "Subtitulos sin idioma ya no salen como (NULL): se muestra el idioma si la pista lo trae, o Subtitulos 1, 2, 3. El cambio de audio en modo normal espera a que el video arranque."
 }

@@ -3,7 +3,7 @@
    El servicio de la TV (proxy y modo fluido con FFmpeg) se usa tal cual, sin cambios. */
 (function () {
   'use strict';
-  var VERSION = '2.1.4';
+  var VERSION = '2.1.5';
   var UPD_BASE = 'https://raw.githubusercontent.com/rissolay1/yarcotv/main/app/';
   var OLD_VER = '1.1.12', OLD_BASE = 'https://raw.githubusercontent.com/rissolay1/rissotv/7adda30/yarco/app/';
   var K = { L: 37, U: 38, R: 39, D: 40, OK: 13, BACK: 461, ESC: 27, BS: 8, PLAY: 415, PAUSE: 19, PP: 10252, STOP: 413, FF: 417, RW: 412,
@@ -1740,7 +1740,7 @@
     spin(false);
     log('reproduciendo (' + Math.round((now() - o.at) / 100) / 10 + ' s)');
     if (P.live) { if (LS.get('yv_livefmt', 'auto') === 'auto') { LS.set(lfKey(), P.fmt); } P.uiT2 = setTimeout(function () { if (P && P.live && !sideIsOpen()) { uiHide(); } }, 4000); }
-    else { if (P.mode === 'fluido' && P.fsb >= 0 && flSubOk()) { cuePoll(P.seq); } if (P.mode === 'fluido' && !P.flInfo) { flInfoGet(0); } if (isMkv(P.it) && PX.ok && !P.subsInfo) { subsInfoGet(0); } }
+    else { if (P.mode === 'normal' && WT.aPend >= 0) { wtAudioNow(P.seq); } if (P.mode === 'fluido' && P.fsb >= 0 && flSubOk()) { cuePoll(P.seq); } if (P.mode === 'fluido' && !P.flInfo) { flInfoGet(0); } if (isMkv(P.it) && PX.ok && !P.subsInfo) { subsInfoGet(0); } }
     buildBtns();
   }
   /* no arranco: probar otra forma */
@@ -2131,8 +2131,18 @@
     kor: 'Coreano', ko: 'Coreano', chi: 'Chino', zho: 'Chino', zh: 'Chino', rus: 'Ruso', ru: 'Ruso', hin: 'Hindi', ara: 'Árabe', tur: 'Turco', pol: 'Polaco',
     dut: 'Neerlandés', nld: 'Neerlandés', swe: 'Sueco', nor: 'Noruego', nno: 'Noruego', nob: 'Noruego', dan: 'Danés', fin: 'Finés', cat: 'Catalán', heb: 'Hebreo', tha: 'Tailandés', ukr: 'Ucraniano', gre: 'Griego', ell: 'Griego' };
   function langName(l, i, kind, extra) {
-    var raw = String(l || '').toLowerCase(); if (raw === 'null' || raw === 'undefined' || raw === 'und' || raw === 'unknown') { raw = ''; }
+    var raw = String(l || '').toLowerCase().replace(/^[\s(\[]+|[\s)\]]+$/g, ''); if (/^(null|undefined|und|unknown|none|nil|0|-)?$/.test(raw)) { raw = ''; }
+    if (/^\(?(null|undefined|none)\)?$/i.test(trim(extra || ''))) { extra = ''; }
     var k = raw.replace(/[^a-z]/g, ''), n = LANGS[raw] || LANGS[k] || LANGS[k.slice(0, 3)] || LANGS[k.slice(0, 2)];
+    if (!n && extra) {
+      /* sin codigo de idioma: se reconoce por el nombre de la pista (English, Spanish, Español...) */
+      var xn = String(extra).toLowerCase(), w;
+      var WORDS = [['espa', 'Español'], ['spanish', 'Español'], ['castellano', 'Español'], ['latino', 'Español latino'], ['english', 'Inglés'], ['ingl', 'Inglés'], ['portug', 'Portugués'], ['brazil', 'Portugués'],
+        ['french', 'Francés'], ['franc', 'Francés'], ['german', 'Alemán'], ['deutsch', 'Alemán'], ['alem', 'Alemán'], ['italian', 'Italiano'], ['japan', 'Japonés'], ['japon', 'Japonés'], ['korean', 'Coreano'], ['corean', 'Coreano'],
+        ['chinese', 'Chino'], ['mandarin', 'Chino'], ['russian', 'Ruso'], ['arabic', 'Árabe'], ['turkish', 'Turco'], ['hindi', 'Hindi'], ['polish', 'Polaco'], ['dutch', 'Neerlandés']];
+      for (w = 0; w < WORDS.length; w++) { if (xn.indexOf(WORDS[w][0]) >= 0) { n = WORDS[w][1]; k = k || 'x'; break; } }
+      if (n && /^[a-zñ ()\-\[\]]+$/i.test(trim(extra)) && /^(english|spanish|español|espanol|french|german|italian|portuguese|japanese|korean|chinese|russian|inglés|ingles|castellano|latino)$/i.test(trim(extra))) { extra = ''; }
+    }
     var x = trim(extra || ''), q = [];
     if (x) {
       /* nombres que traen las pistas (Spanish (Latin America), [ForcedNarrative], SDH...) en palabras claras */
@@ -2224,7 +2234,7 @@
     if (!WT.audio.length) { return; }
     P.a = i; WT.aCur = i; sideMark(0, i);
     if (WT.mid) { luna('luna://com.webos.media/selectTrack', { type: 'audio', index: i, mediaId: WT.mid }); }
-    var at = V.audioTracks; if (at && at.length > i) { for (var j = 0; j < at.length; j++) { try { at[j].enabled = (j === i); } catch (e) {} } }
+    var at = V.audioTracks; if (!WT.mid && at && at.length > i) { for (var j = 0; j < at.length; j++) { try { at[j].enabled = (j === i); } catch (e) {} } }
     toast('Audio: ' + nm);
     /* la TV aplica el audio nuevo al moverse un poco: un solo mini salto */
     var t = V.currentTime; setTimeout(function () { try { if (P && !P.opening) { V.currentTime = Math.max(0, t - 1); } } catch (e) {} }, 250);
@@ -2273,11 +2283,11 @@
   }
 
   /* ---------- pistas que informa la TV (modo normal) ---------- */
-  var WT = { mid: null, br: null, poll: 0, audio: [], subs: [], got: false, applied: false, aCur: -1 };
+  var WT = { mid: null, br: null, poll: 0, audio: [], subs: [], got: false, applied: false, aCur: -1, aPend: -1 };
   function wtReset() {
     if (WT.br) { try { WT.br.cancel(); } catch (e) {} }
     clearInterval(WT.poll);
-    WT = { mid: null, br: null, poll: 0, audio: [], subs: [], got: false, applied: false, aCur: -1 };
+    WT = { mid: null, br: null, poll: 0, audio: [], subs: [], got: false, applied: false, aCur: -1, aPend: -1 };
   }
   function wtWatch(seq) {
     wtReset();
@@ -2290,18 +2300,29 @@
       else if (++n > 300) { clearInterval(WT.poll); }
     }, 100);
   }
+  function wtAudioNow(seq) {
+    var ai = WT.aPend; WT.aPend = -1;
+    if (!P || P.seq !== seq || ai < 0 || !WT.mid) { return; }
+    setTimeout(function () {
+      if (!P || P.seq !== seq || !WT.mid) { return; }
+      log('audio ' + (ai + 1) + ' aplicado');
+      luna('luna://com.webos.media/selectTrack', { type: 'audio', index: ai, mediaId: WT.mid });
+      var t = V.currentTime; setTimeout(function () { try { if (P && P.seq === seq && !P.opening) { V.currentTime = Math.max(0, t - 1); } } catch (e) {} }, 250);
+    }, 600);
+  }
   function wtMsg(r, seq) {
     if (!P || P.seq !== seq || !r || !r.sourceInfo) { return; }
     var si = r.sourceInfo, pi = (si.programInfo && si.programInfo[0]) || si, i;
     var a = pi.audioTrackInfo || pi.audio_track_info || [], t = pi.subtitleTrackInfo || pi.subtitle_track_info || [];
     WT.got = true; WT.audio = []; WT.subs = [];
-    for (i = 0; i < a.length; i++) { WT.audio.push(langName(a[i].language, i, 'a') + (a[i].codec ? '  ' + String(a[i].codec).toUpperCase() : '')); }
+    for (i = 0; i < a.length; i++) { WT.audio.push(langName(a[i].language, i, 'a')); }
     for (i = 0; i < t.length; i++) { WT.subs.push(langName(t[i].language, i, 's')); }
     if (WT.applied || P.live || P.mode !== 'normal') { return; }
     WT.applied = true;
     log('la TV informa ' + a.length + ' audio(s), ' + t.length + ' subtítulo(s)');
     /* solo lo que el usuario eligio en ESTE video, una sola vez por apertura */
-    if (P.a >= 0 && P.a < WT.audio.length) { WT.aCur = P.a; luna('luna://com.webos.media/selectTrack', { type: 'audio', index: P.a, mediaId: WT.mid }); }
+    /* el audio elegido se cambia cuando el video ya avanza (cambiarlo mientras arranca deja la imagen en negro en TVs antiguas) */
+    if (P.a >= 0 && P.a < WT.audio.length) { WT.aCur = P.a; WT.aPend = P.a; if (!P.opening) { wtAudioNow(seq); } }
     if (P.lsub >= 0 && P.lsub < WT.subs.length) { luna('luna://com.webos.media/setSubtitleEnable', { enable: true, mediaId: WT.mid }); luna('luna://com.webos.media/selectTrack', { type: 'text', index: P.lsub, mediaId: WT.mid }); }
     else if (P.route === 'proxy' && isMkv(P.it) && P.sk != null && P.sk >= 0) {
       /* el servicio deja solo la pista elegida: se pide a la TV que la muestre (una vez, por eleccion del usuario) */
@@ -2503,6 +2524,6 @@
     /* desde aqui, un error de la app se anota en el diagnostico (no se descarta la version) */
     window.onerror = function (msg, src, line) { log('ERROR ' + msg + ' (línea ' + line + ')'); return true; };
   }
-  window.YV = { log: LOG, P: function () { return P; }, PX: PX, ver: VERSION };
+  window.YV = { log: LOG, P: function () { return P; }, PX: PX, ver: VERSION, lang: langName };
   boot();
 }());

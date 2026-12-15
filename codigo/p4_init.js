@@ -126,6 +126,6 @@
     /* desde aqui, un error de la app se anota en el diagnostico (no se descarta la version) */
     window.onerror = function (msg, src, line) { log('ERROR ' + msg + ' (línea ' + line + ')'); return true; };
   }
-  window.YV = { log: LOG, P: function () { return P; }, PX: PX, ver: VERSION };
+  window.YV = { log: LOG, P: function () { return P; }, PX: PX, ver: VERSION, lang: langName };
   boot();
 }());
