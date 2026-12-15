@@ -1,8 +1,8 @@
 /* YarcoTV - arranque con actualizacion automatica desde GitHub. ES5. */
 (function () {
   'use strict';
-  var BASE = 'https://raw.githubusercontent.com/rissolay1/rissotv/main/yarco/app/';
-  var BUNDLED = '2.1.2';
+  var BASE = 'https://raw.githubusercontent.com/rissolay1/yarcotv/main/app/';
+  var BUNDLED = '2.1.3';
   var FILES = ['body.html', 'app.css', 'qr.js', 'app.js'];
   var started = false;
 
