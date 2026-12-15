@@ -3,7 +3,7 @@
    El servicio de la TV (proxy y modo fluido con FFmpeg) se usa tal cual, sin cambios. */
 (function () {
   'use strict';
-  var VERSION = '2.1.3';
+  var VERSION = '2.1.4';
   var UPD_BASE = 'https://raw.githubusercontent.com/rissolay1/yarcotv/main/app/';
   var OLD_VER = '1.1.12', OLD_BASE = 'https://raw.githubusercontent.com/rissolay1/rissotv/7adda30/yarco/app/';
   var K = { L: 37, U: 38, R: 39, D: 40, OK: 13, BACK: 461, ESC: 27, BS: 8, PLAY: 415, PAUSE: 19, PP: 10252, STOP: 413, FF: 417, RW: 412,
@@ -16,7 +16,10 @@
   function now() { return new Date().getTime(); }
   /* puntero del Magic Remote: on = la flecha esta en pantalla; hov = se esta atendiendo un paso del puntero
      (mientras hov, las listas marcan la seleccion pero no se desplazan) */
-  var PTR = { on: false, hov: false };
+  var PTR = { on: false, hov: false, whl: false };
+  /* con la flecha en pantalla ninguna lista se acomoda sola (ni al pasar, ni cuando algo termina de cargar);
+     solo la rueda, las flechas de las filas o los botones de direccion la desplazan */
+  function ptrKeep() { return (PTR.hov || PTR.on) && !PTR.whl; }
   function trim(s) { return String(s == null ? '' : s).replace(/^\s+|\s+$/g, ''); }
   function enc(s) { return encodeURIComponent(String(s)); }
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }

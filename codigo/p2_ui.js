@@ -141,7 +141,7 @@
   Grid.prototype.paint = function () {
     var n = this.items.length, cols = this.cols, fr = Math.floor(this.f / cols), rows = Math.ceil(n / cols);
     var sr = Math.max(0, Math.min(fr, rows - (this.vis - 1)));
-    if (PTR.hov && this.sr != null && fr >= this.sr && fr < this.sr + this.vis) { sr = this.sr; }
+    if (ptrKeep() && this.sr != null) { sr = this.sr; }
     this.sr = sr;
     var a = Math.max(0, (sr - 1) * cols), b = Math.min(n - 1, (sr + this.vis + 1) * cols - 1), k, self = this;
     for (k in this.els) { if (this.els.hasOwnProperty(k) && (k < a || k > b)) { this.inn.removeChild(this.els[k]); delete this.els[k]; } }
@@ -482,7 +482,7 @@
       if (!n) { R.strip.innerHTML = '<div class="rowE">' + (R.loading ? 'Cargando…' : 'No hay títulos en esta categoría') + '</div>'; return; }
       R.f = clamp(R.f, 0, n - 1);
       var sc2 = Math.min(R.f, Math.max(0, n - 7));
-      if (PTR.hov && R.sc != null && R.f >= R.sc && R.f < R.sc + 7) { sc2 = R.sc; }
+      if (ptrKeep() && R.sc != null) { sc2 = R.sc; }
       R.sc = sc2; var a = Math.max(0, sc2 - 2), b = Math.min(n - 1, sc2 + 9);
       for (k in R.cards) { if (R.cards.hasOwnProperty(k) && (k < a || k > b)) { R.strip.removeChild(R.cards[k]); delete R.cards[k]; } }
       for (k = a; k <= b; k++) {
@@ -491,7 +491,7 @@
           var it = R.items[k], opt = {};
           if (R.cont) { opt.prog = it.t === 'series' ? 0 : progOf(it); if (it.t === 'series') { var le = LS.get('yt_last_' + it.id, null); if (le) { opt.badge = 'T' + le.s + ':E' + le.e; } } }
           var w = mk('div', '', cardHtml(it, opt)); c = w.firstChild; c.style.left = (k * CW) + 'px';
-          (function (R2, i2) { c._h = function () { var ri = rows.indexOf(R2); if (ri !== HOME.r) { HOME.r = ri; render(); } R2.f = i2; paintRow(R2, true); focusHero(); }; c._a = function () { c._h(); openIt(R2, i2); }; }(R, k));
+          (function (R2, i2) { c._h = function () { var ri = rows.indexOf(R2); if (ri !== HOME.r) { HOME.r = ri; render(); } R2.f = i2; paintRow(R2, true); focusHero(); }; c._a = function () { this._h(); openIt(R2, i2); }; }(R, k));
           R.strip.appendChild(c); R.cards[k] = c;
         }
         togC(c, 'f', focused && !blurred && k === R.f);
@@ -500,7 +500,7 @@
       HOME.c[R.key] = R.f;
     }
     function render() {
-      if (!PTR.hov || HOME.top == null || HOME.r < HOME.top || HOME.r > HOME.top + 1) { HOME.top = HOME.r; }
+      if (!ptrKeep() || HOME.top == null || HOME.r < HOME.top || HOME.r > HOME.top + 1) { HOME.top = HOME.r; }
       var a = Math.max(0, HOME.top - 1), b = Math.min(rows.length - 1, HOME.top + 2), i;
       for (i = 0; i < rows.length; i++) {
         var R = rows[i];
@@ -609,7 +609,7 @@
       st.ci = clamp(st.ci, 0, cats.length - 1);
       for (var i = 0; i < cats.length; i++) {
         var e = mk('div', 'cat', esc(cats[i].name)); e.style.top = (i * CATH) + 'px';
-        (function (j) { e._h = function () { st.zone = 'cats'; st.ci = j; paintCats(); GG.active = false; GG.paint(); loadSoon(); }; e._a = function () { e._h(); loadCat(j, true); }; }(i));
+        (function (j) { e._h = function () { st.zone = 'cats'; st.ci = j; paintCats(); GG.active = false; GG.paint(); loadSoon(); }; e._a = function () { this._h(); loadCat(j, true); }; }(i));
         catsIn.appendChild(e); cels.push(e);
       }
       paintCats();
@@ -618,7 +618,8 @@
     function paintCats() {
       for (var i = 0; i < cels.length; i++) { togC(cels[i], 'sel', i === st.sel); togC(cels[i], 'f', !blurred && st.zone === 'cats' && i === st.ci); }
       var top = clamp(st.ci - 5, 0, Math.max(0, cats.length - 12));
-      if (PTR.hov && st.catTop != null && st.ci >= st.catTop && st.ci < st.catTop + 12) { top = st.catTop; }
+      if (ptrKeep() && st.catTop != null) { top = st.catTop; }
+      else if (PTR.whl && st.catTop != null) { top = clamp(st.catTop, Math.max(0, st.ci - 11), st.ci); }
       st.catTop = top;
       setTf(catsIn, 'translate3d(0,' + (-top * CATH) + 'px,0)');
     }
@@ -686,7 +687,7 @@
   };
   ChList.prototype.paint = function () {
     var n = this.items.length, RH = 112, vis = 8, sr = clamp(this.f - 3, 0, Math.max(0, n - vis)), k, self = this;
-    if (PTR.hov && this.sr != null && this.f >= this.sr && this.f < this.sr + vis) { sr = this.sr; }
+    if (ptrKeep() && this.sr != null) { sr = this.sr; }
     this.sr = sr; var a = Math.max(0, sr - 2), b = Math.min(n - 1, sr + vis + 2);
     for (k in this.els) { if (this.els.hasOwnProperty(k) && (k < a || k > b)) { this.inn.removeChild(this.els[k]); delete this.els[k]; } }
     for (k = a; k <= b; k++) {
@@ -948,7 +949,7 @@
     var s = $('sDet'), st = s.querySelector('.eps .strip'); if (!st) { return; }
     var l = epsList(), n = l.length, k; DET.ei = clamp(DET.ei, 0, Math.max(0, n - 1));
     var sc = Math.min(DET.ei, Math.max(0, n - 4));
-    if (PTR.hov && DET.epSc != null && DET.ei >= DET.epSc && DET.ei < DET.epSc + 4) { sc = DET.epSc; }
+    if (ptrKeep() && DET.epSc != null) { sc = DET.epSc; }
     DET.epSc = sc; var a = Math.max(0, sc - 2), b = Math.min(n - 1, sc + 6);
     for (k in DET.epEls) { if (DET.epEls.hasOwnProperty(k) && (k < a || k > b)) { st.removeChild(DET.epEls[k]); delete DET.epEls[k]; } }
     for (k = a; k <= b; k++) {
@@ -978,7 +979,7 @@
     if (DET.seas) {
       for (i = 0; i < DET.seas.length; i++) { togC(DET.seas[i], 'sel', i === DET.si); togC(DET.seas[i], 'f', DET.zone === 'sea' && i === DET.si); }
       var si = s.querySelector('.seasIn'), el = DET.seas[DET.si];
-      if (si && el && !PTR.hov) { var x = el.offsetLeft; setTf(si, 'translate3d(' + (-Math.max(0, x - 600)) + 'px,0,0)'); }
+      if (si && el && !ptrKeep()) { var x = el.offsetLeft; setTf(si, 'translate3d(' + (-Math.max(0, x - 600)) + 'px,0,0)'); }
     }
     epsPaint();
     var pl = s.querySelector('.dplot');

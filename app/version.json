@@ -1,5 +1,5 @@
 {
   "version": "1.0.0",
-  "latest": "2.1.3",
-  "notas": "Desde esta version YarcoTV se actualiza desde github.com/rissolay1/yarcotv."
+  "latest": "2.1.4",
+  "notas": "Magic Remote: las categorias ya no suben y bajan solas y el clic elige la que señalas; la rueda mueve la lista que esta bajo la flecha."
 }

@@ -87,13 +87,15 @@
       var d = e.deltaY || -(e.wheelDelta || 0); if (!d) { return; }
       if (e.preventDefault) { e.preventDefault(); }
       var t = now(); if (t - wT < 230) { return; } wT = t;
+      /* la rueda mueve la lista que esta bajo la flecha */
+      if (PTR.on && e.clientX != null) { var he = findUp(document.elementFromPoint(e.clientX, e.clientY), '_h'); if (he) { PTR.hov = true; try { he._h(); } catch (er0) {} PTR.hov = false; } }
       var k = d > 0 ? K.D : K.U;
       if (SCR === DETS && DET && DET.zone === 'eps') { k = d > 0 ? K.R : K.L; }
-      var L = topLayer(); if (L && L.key) { try { L.key(k, e); } catch (er) { log('rueda: ' + er); } }
+      var L = topLayer(); if (L && L.key) { PTR.whl = true; try { L.key(k, e); } catch (er) { log('rueda: ' + er); } PTR.whl = false; }
     }
     document.addEventListener('mousewheel', onWheel, false);
     document.addEventListener('wheel', onWheel, false);
-    document.addEventListener('click', function (e) { var el = findUp(e.target, '_a'); if (el) { e.preventDefault(); try { el._a(); } catch (er) { log('clic: ' + er); } } }, false);
+    document.addEventListener('click', function (e) { if (!PTR.on) { ptrSet(true); } var el = findUp(e.target, '_a'); if (el) { e.preventDefault(); try { el._a(); } catch (er) { log('clic: ' + er); } } }, false);
     function vis() {
       if (document.hidden || document.webkitHidden) {
         if (P && V) { savePos(); if (!P.live && !V.paused) { P.userPause = true; P.pauseAt = now(); try { V.pause(); } catch (e) {} } }
