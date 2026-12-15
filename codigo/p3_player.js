@@ -23,7 +23,35 @@
     if (V.getAttribute('src')) { V.removeAttribute('src'); lastClear = now(); }
     try { V.load(); } catch (e2) {}
   }
-  function vPlay() { try { var p = V.play(); if (p && p.catch) { p.catch(function () {}); } } catch (e) {} }
+  /* TVs con navegador nuevo (Chrome 66 o mas): solo dejan iniciar un video con sonido justo despues de tocar el control.
+     Como la pelicula se abre unos segundos despues del clic, la TV lo bloqueaba sin avisar y se quedaba cargando.
+     Si la TV lo bloquea: se inicia en silencio (eso siempre se permite) y el sonido vuelve con la siguiente tecla. */
+  function vPlay() {
+    var mySeq = P ? P.seq : -1;
+    try {
+      var p = V.play();
+      if (p && p.catch) {
+        p.catch(function (e) {
+          var nm = (e && e.name) || '';
+          if (nm !== 'NotAllowedError' || !P || P.seq !== mySeq) { return; }
+          P.blockN = (P.blockN || 0) + 1;
+          log('la TV bloqueó el inicio con sonido: se inicia en silencio');
+          V.muted = true; P.needUnmute = true;
+          var p2; try { p2 = V.play(); } catch (e2) {}
+          if (p2 && p2.then) { p2.then(function () { toast('Pulsa cualquier botón del control para activar el sonido', 8000); }, function (e3) { log('tampoco en silencio: ' + ((e3 && e3.name) || '')); }); }
+        });
+      }
+    } catch (e) {}
+  }
+  /* con cualquier tecla o clic: se activa el sonido pendiente y el video queda habilitado para la proxima vez */
+  var vUnlocked = false;
+  function vGesture() {
+    if (!V) { return; }
+    if (P && P.needUnmute) { P.needUnmute = false; V.muted = false; if (V.paused) { vPlay(); } return; }
+    if (!vUnlocked && !P && !V.getAttribute('src')) { vUnlocked = true; try { var q = V.play(); if (q && q.catch) { q.catch(function () {}); } } catch (e) {} }
+  }
+  document.addEventListener('keydown', vGesture, true);
+  document.addEventListener('mousedown', vGesture, true);
   function vSet(url, seq) {
     /* en TVs antiguas, un video pesado (4K / HEVC) tarda en soltar el decodificador de imagen:
        si el nuevo se abre antes, suena pero se ve negro. Se libera el anterior y se espera un poco mas */
@@ -35,6 +63,7 @@
     setTimeout(function () {
       if (!P || P.seq !== seq) { return; }
       V.style.display = 'block';
+      if (!P.needUnmute) { V.muted = false; }
       V.src = url; P.url = V.src;
       try { V.load(); } catch (e) {}
       vPlay();
@@ -358,13 +387,27 @@
       return;
     }
     spin(false); vClear();
-    var tvSide = /error 4|servicio|no empezó/.test((P.hist || []).join(' '));
+    var hs = (P.hist || []).join(' | '), tvSide = /error 4|servicio/.test(hs);
+    /* ningun camino recibio datos: el problema es la conexion entre esta TV y el proveedor */
+    var noNet = !tvSide && /no empezó|no envió datos/.test(hs);
     msgShow('No se pudo reproducir', !PX.ok ? 'La TV no pudo abrir este video y el servicio de YarcoTV no responde. Apaga y prende la TV; si sigue igual, vuelve a instalar YarcoTV.' :
-      ((tvSide ? 'La TV no pudo abrir este video.' : 'El proveedor no entregó este video.') + ' Prueba de nuevo en un momento.'),
-      '<div style="margin-top:14px;font-size:80%;opacity:.8;line-height:1.5">Detalle (' + esc(VERSION) + ' · webOS ' + (webosMajor() || '?') + (isLegacy() ? ' · TV antigua' : '') +
-      ' · servicio: ' + esc(PX.ok ? 'listo v' + PX.ver : PX.why) + ' · fluido: ' + (flAvail() ? 'sí' : 'no') + '):<br>' + esc((P.hist || [why]).join(' → ')) + '</div>',
+      (noNet ? 'No llegaron datos del proveedor a esta TV por ningún camino. Prueba otra película o de nuevo en un momento; si en el celular con el mismo wifi funciona, mándame foto de este aviso.' :
+      ((tvSide ? 'La TV no pudo abrir este video.' : 'El proveedor no entregó este video.') + ' Prueba de nuevo en un momento.')),
+      '<div style="margin-top:14px;font-size:80%;opacity:.8;line-height:1.5">Detalle (' + esc(VERSION) + ' · webOS ' + (webosMajor() || '?') + ' / ' + esc((/(Chrome|AppleWebKit)\/\d+/.exec(navigator.userAgent || '') || ['?'])[0]) + (P.blockN ? ' / bloqueos ' + P.blockN : '') + (isLegacy() ? ' · TV antigua' : '') +
+      ' · servicio: ' + esc(PX.ok ? 'listo v' + PX.ver : PX.why) + ' · fluido: ' + (flAvail() ? 'sí' : 'no') + '):<br>' + esc((P.hist || [why]).join(' → ')) + '<span class="pxlog"></span></div>',
       [['Reintentar', function () { P.tried = {}; P.waitPx = false; P.pxWasDead = false; P.hist = []; P.mode = firstMode(P.it, P.info); P.route = firstRoute(P.it); P.tried[P.mode === 'fluido' ? 'fluido' : P.route] = 1; openAt(t, 'inicio'); }],
         ['Volver', exitPlayer]]);
+    /* lo que respondio el proveedor segun el servicio de la TV (codigos y tiempos), para saber donde falla */
+    if (PX.ok) {
+      var mseq = P.seq;
+      xhr(pxBase() + '/log', 2000, function (txt) {
+        if (!P || P.seq !== mseq) { return; }
+        var ls = String(txt || '').split('\n'), out = [], i;
+        for (i = ls.length - 1; i >= 0 && out.length < 4; i--) { if (/->|reintento|error|proveedor|cortad|ffmpeg|no responde/i.test(ls[i])) { out.unshift(ls[i].replace(/^[\d.]+s\s*/, '')); } }
+        var box = $('plMsg').querySelector('.pxlog');
+        if (out.length && box) { box.innerHTML = '<br>Servicio: ' + esc(out.join(' · ')); }
+      }, function () {});
+    }
   }
   /* vigilante: cada segundo mira si el video avanza */
   function wd(seq) {

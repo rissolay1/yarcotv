@@ -1,5 +1,5 @@
 {
   "version": "1.0.0",
-  "latest": "2.1.10",
-  "notas": "Antes de abrir una película se revisa el servicio de la TV y se vuelve a arrancar si estaba detenido. Si se cae en medio, se espera a que vuelva y se prueba de nuevo el modo fluido."
+  "latest": "2.1.11",
+  "notas": "Las películas ya no se quedan cargando en TVs que bloquean el inicio del video con sonido: el video queda habilitado con el primer botón del control y, si la TV igual lo bloquea, empieza en silencio y el sonido vuelve con cualquier botón."
 }
