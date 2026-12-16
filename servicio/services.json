@@ -1,0 +1,10 @@
+{
+  "id": "com.yarcotv.app.service",
+  "description": "YarcoTV - corrector de cabecera MKV (webOS 2.0)",
+  "services": [
+    {
+      "name": "com.yarcotv.app.service",
+      "description": "YarcoTV - corrector de cabecera MKV (webOS 2.0)"
+    }
+  ]
+}

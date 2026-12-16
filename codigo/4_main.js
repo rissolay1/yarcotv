@@ -457,11 +457,11 @@
           { t: 'Desactivado', sel: m === 'off', ok: function () { store.set('v4_w2', 'off'); w2Detect(); resetViews(); setBuild(); } }]);
       } }
     ].concat(esWebOS2 ? [
-      { t: 'Reproductor de películas', v: store.get('v4_vodp', 'tv') === 'app' ? 'Interno de la app' : 'Nativo de TV', ok: function () {
-        var m = store.get('v4_vodp', 'tv');
-        pop('Reproductor de películas', 'Películas y series. «Nativo de TV» abre el reproductor de LG: adelanta las películas 4K al instante sin volver a 0:00 y maneja sus propios idiomas y subtítulos. Los canales en vivo siempre van en la app.', [
-          { t: 'Nativo de TV (Recomendado para 4K)', sel: m !== 'app', ok: function () { store.del('v4_vodp'); setBuild(); } },
-          { t: 'Interno de la app', sel: m === 'app', ok: function () { store.set('v4_vodp', 'app'); setBuild(); } }]);
+      { t: 'Reproductor de películas', v: store.get('v4_vodp', 'app') === 'tv' ? 'Nativo de TV' : 'Interno de la app', ok: function () {
+        var m = store.get('v4_vodp', 'app');
+        pop('Reproductor de películas', 'Películas y series. «Interno de la app»: «Continuar viendo», idiomas y subtítulos de la app. «Nativo de TV»: el reproductor de LG (no recuerda el minuto). Los canales en vivo siempre van en la app.', [
+          { t: 'Interno de la app (Recomendado)', sel: m !== 'tv', ok: function () { store.del('v4_vodp'); setBuild(); } },
+          { t: 'Nativo de TV', sel: m === 'tv', ok: function () { store.set('v4_vodp', 'tv'); setBuild(); } }]);
       } }] : []).concat([
       { t: 'Borrar «Continuar viendo»', v: '', ok: function () { pop('¿Borrar «Continuar viendo»?', 'Se olvida por dónde ibas en cada película y serie de esta lista.', [{ t: 'Borrar', ok: function () { store.del('v4_h_' + SRC); toast('Listo'); } }, { t: 'Cancelar' }], { f: 1 }); } },
       { t: 'Buscar actualizaciones', v: 'Versión ' + VERSION, ok: function () { checkUpdate(true); } },

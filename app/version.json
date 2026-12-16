@@ -1,5 +1,5 @@
 {
   "version": "1.0.0",
-  "latest": "4.2.6",
-  "notas": "webOS 2.0: películas y series se abren en el reproductor de la TV (adelanta en 4K sin volver a 0:00). Se puede cambiar en Ajustes › Reproductor de películas. Se quitó el Modo Fluido: la app vuelve a ser liviana. Los subtítulos solo aparecen si los eliges."
+  "latest": "4.2.7",
+  "notas": "webOS 2.0: ya no aparecen solos los subtítulos blancos en las películas, y las 4K adelantan sin volver a 0:00. Las películas vuelven a abrirse en la app con «Continuar viendo». Tus idiomas y subtítulos siguen igual: solo salen si los eliges."
 }

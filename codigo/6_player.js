@@ -72,8 +72,52 @@
     try { imgCancel(); } catch (e1) {}
     try { if (window.stop) { window.stop(); W2STOPPED = true; } } catch (e2) {}
   }
+  /* webOS 2: servicio de la app que corrige la cabecera de los .mkv (sin FFmpeg, el video pasa tal cual):
+     el chip no ve pistas de subtítulos (no dibuja solos los «forzados») y encuentra el índice de saltos
+     de los 4K que lo tienen al final del archivo (así no vuelve a 0:00). Si el servicio falla, va directo. */
+  var FIX = { b: null, ok: false, busy: false, wait: [], port: 9198, no: false };
+  function fixService(cb) {
+    if (FIX.ok || FIX.no) { cb(FIX.ok); return; }
+    FIX.wait.push(cb); if (FIX.busy) { return; }
+    FIX.busy = true;
+    var done = false;
+    function end(ok, why) {
+      if (done) { return; } done = true; FIX.busy = false; FIX.ok = ok;
+      if (!ok) { FIX.no = true; if (FIX.b) { try { FIX.b.cancel(); } catch (e) {} FIX.b = null; } if (PL && PL.w2log) { PL.w2log.push('servicio ✗ ' + why); } }
+      var w = FIX.wait; FIX.wait = []; for (var i = 0; i < w.length; i++) { w[i](ok); }
+    }
+    var tm = setTimeout(function () { end(false, 'no respondió'); }, 8000);
+    /* la suscripción mantiene vivo el servicio mientras la app está abierta */
+    FIX.b = luna('luna://com.yarcotv.app.service/proxy', { subscribe: true }, function (r) {
+      if (done) { return; } clearTimeout(tm);
+      if (r && r.returnValue && r.port) { FIX.port = r.port; }
+      end(!!(r && r.returnValue), (r && r.errorText) || 'sin servicio');
+    });
+    if (!FIX.b) { clearTimeout(tm); end(false, 'sin servicio'); }
+  }
+  /* ¿sigue vivo el servicio? Si no responde en 3 s, esta sesión sigue sin él y el video se reabre en el mismo punto */
+  function fixCheck(seq) {
+    PL.fixPing = true;
+    var x = new XMLHttpRequest(), done = false;
+    function end(ok) {
+      if (done) { return; } done = true; clearTimeout(tm); try { x.abort(); } catch (e) {}
+      if (!PL || PL.seq !== seq) { return; }
+      PL.fixPing = false;
+      if (ok) { return; }
+      FIX.ok = false; FIX.no = true; if (FIX.b) { try { FIX.b.cancel(); } catch (e2) {} FIX.b = null; }
+      if (PL.w2log) { PL.w2log.push('servicio ✗ dejó de responder'); }
+      reopen('servicio sin respuesta');
+    }
+    var tm = setTimeout(function () { end(false); }, 3000);
+    try {
+      x.onreadystatechange = function () { if (x.readyState === 4) { end(x.status === 200 && x.responseText === 'ok'); } };
+      x.open('GET', 'http://127.0.0.1:' + FIX.port + '/ping', true); x.send(null);
+    } catch (e3) { end(false); }
+  }
+  function fixWanted(u) { return esWebOS2 && !!PL && !PL.live && /\.mkv(\?|#|$)/i.test(String(u || '')); }
+  function fixUrl(u) { return 'http://127.0.0.1:' + FIX.port + '/mkv?u=' + encodeURIComponent(u); }
   /* webOS 2: ¿las películas y series se abren en el reproductor de la TV? (Ajustes › Reproductor de películas; por defecto sí) */
-  function vodNative() { return esWebOS2 && store.get('v4_vodp', 'tv') !== 'app'; }
+  function vodNative() { return esWebOS2 && store.get('v4_vodp', 'app') === 'tv'; }
   function vodTitle(it) {
     if (it.k !== 'ep') { return String(it.name || 'YarcoTV'); }
     var n = String(it.name || ''), sn = String(it.sname || '');
@@ -114,6 +158,11 @@
     var inf = it.k === 'movie' ? INFO['v' + it.id] : null;
     subsPrepare(inf && inf.subs);
     showScreen(PLS);
+    if (fixWanted(PL.urls[0]) && !FIX.ok && !FIX.no) {
+      var pl0 = PL; spin(true, 'Preparando…');
+      fixService(function () { if (PL === pl0 && SCR === PLS) { plOpen(0, PL.start); } });
+      return;
+    }
     plOpen(0, PL.start);
   }
   function playLive(ch, list, idx) {
@@ -158,7 +207,8 @@
       if (!esWebOS2) { vidSource(v, PL.urls[n]); vPlay(); return; }
       /* webOS 2: arranque directo, sin consultas previas: la dirección tal cual, sin type (salvo el intento con mediaOption) */
       PL.w2final = PL.w2url;
-      vidSource(v, PL.w2url, alt.typed ? 'opt' : 'none'); vPlay();
+      PL.fixOn = !alt.typed && !alt.noFix && FIX.ok && fixWanted(PL.w2url);
+      vidSource(v, PL.fixOn ? fixUrl(PL.w2url) : PL.w2url, alt.typed ? 'opt' : 'none'); vPlay();
     }, 120);
     clearInterval(PL.wd);
     PL.wd = setInterval(function () { watch(seq); }, 1000);
@@ -208,6 +258,12 @@
   /* anota cómo terminó el intento actual y pasa al siguiente; devuelve false si no quedan */
   function w2Next(why, skipSame) {
     var a = PL.w2att || {}, nx;
+    if (PL.fixOn && !PL.started) {
+      PL.fixOn = false; PL.w2log.push('servicio ✗ ' + why);
+      spin(true, 'Probando otra forma de abrir el video…');
+      plOpen(PL.ui, PL.seekTo, { u: a.u || PL.w2url, typed: false, noFix: true });
+      return true;
+    }
     var fu = PL.w2final || a.u || '', ex = /\.([a-z0-9]{2,4})(\?|$)/i.exec(fu.split('?')[0] + '?');
     PL.w2log.push((/^https/i.test(fu) ? 'https' : 'http') + ' ' + (ex ? '.' + ex[1].toLowerCase() : '') + (a.typed ? ' +type' : '') + ' ✗ ' + why + (PL.w2st != null && PL.w2st > 0 ? ' (HTTP ' + PL.w2st + ')' : ''));
     nx = w2Alt(skipSame);
@@ -334,6 +390,8 @@
     if (!V.paused && !PL.userPause) {
       if (c !== PL.lastC) { PL.lastC = c; PL.lastAt = t; if (PL.stalls && t - PL.okAt > 120000) { PL.stalls = 0; } }
       else if (t - PL.lastAt > (PL.live ? 15000 : 25000)) { reopen('sin avance'); return; }
+      /* webOS 2: video por el servicio trabado 8 s sin nada cargado: si el servicio ya no responde, se sigue directo */
+      else if (PL.fixOn && t - PL.lastAt > 8000 && bufAhead() < 0.5 && !PL.fixPing) { fixCheck(seq); }
     }
     if (!PL.live && t - (PL.savedAt || 0) > 15000) { PL.savedAt = t; plSave(); }
   }

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-# Arma el .ipk de YarcoTV (solo la app, sin servicios ni binarios) con tarfile: carpetas 755, archivos 644, dueño 0/0.
+# Arma el .ipk de YarcoTV (la app + el servicio liviano que corrige la cabecera de los .mkv en webOS 2.0; sin FFmpeg ni binarios) con tarfile: carpetas 755, archivos 644, dueño 0/0.
 # Uso: python3 codigo/mkpkg.py  (desde la raíz del repositorio).
 import io, os, sys, tarfile, gzip, re, time
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 V = re.search(r"var VERSION = '([0-9.]+)'", open(os.path.join(R, 'codigo/1_core.js'), encoding='utf-8').read()).group(1)
 APP = ['index.html', 'boot.js', 'body.html', 'app.css', 'qr.js', 'app.js', 'appinfo.json', 'icon.png', 'largeIcon.png', 'logo.png']
+SVC = ['service.js', 'package.json', 'services.json']
 T = int(time.time())
 def tgz(entries):
     b = io.BytesIO()
@@ -16,11 +17,12 @@ def tgz(entries):
     raw = b.getvalue(); z = io.BytesIO()
     with gzip.GzipFile(fileobj=z, mode='wb', compresslevel=9, mtime=0) as g: g.write(raw)
     return z.getvalue(), len(raw)
-pinfo = ('{\n  "app": "com.yarcotv.app",\n  "id": "com.yarcotv.app",\n  "loc_name": "YarcoTV",\n  "package_format_version": 2,\n  "vendor": "YarcoTV",\n  "version": "%s"\n}\n' % V).encode()
+pinfo = ('{\n  "app": "com.yarcotv.app",\n  "id": "com.yarcotv.app",\n  "loc_name": "YarcoTV",\n  "package_format_version": 2,\n  "vendor": "YarcoTV",\n  "version": "%s",\n  "services": [\n    "com.yarcotv.app.service"\n  ]\n}\n' % V).encode()
 E = []
-for d in ['./', './usr/', './usr/palm/', './usr/palm/applications/', './usr/palm/applications/com.yarcotv.app/', './usr/palm/packages/', './usr/palm/packages/com.yarcotv.app/']: E.append((d, None, 0))
+for d in ['./', './usr/', './usr/palm/', './usr/palm/applications/', './usr/palm/applications/com.yarcotv.app/', './usr/palm/packages/', './usr/palm/packages/com.yarcotv.app/', './usr/palm/services/', './usr/palm/services/com.yarcotv.app.service/']: E.append((d, None, 0))
 for f in APP: E.append(('./usr/palm/applications/com.yarcotv.app/' + f, open(os.path.join(R, 'app', f), 'rb').read(), 0o644))
 E.append(('./usr/palm/packages/com.yarcotv.app/packageinfo.json', pinfo, 0o644))
+for f in SVC: E.append(('./usr/palm/services/com.yarcotv.app.service/' + f, open(os.path.join(R, 'servicio', f), 'rb').read(), 0o644))
 data, rawlen = tgz(E)
 ctl = ('Package: com.yarcotv.app\nVersion: %s\nSection: misc\nPriority: optional\nArchitecture: all\nInstalled-Size: %d\nMaintainer: YarcoTV <noreply@example.com>\nDescription: YarcoTV\nwebOS-Package-Format-Version: 1.1.1\nwebOS-Packager-Version: 1.1.1\n' % (V, rawlen // 1024)).encode()
 control, _ = tgz([('./', None, 0), ('./control', ctl, 0o644)])

@@ -2,7 +2,7 @@
 
 App para televisores LG con webOS (webOS 2 y 3, modelos 2015–2016, y más nuevos) que reproduce tu propia lista IPTV (cuenta Xtream): TV en vivo, películas y series, con un diseño al estilo de las apps de streaming.
 
-Versión actual: **4.2.6** (instalador `instalador/YarcoTV_4.2.6.ipk`)
+Versión actual: **4.2.7** (instalador `instalador/YarcoTV_4.2.7.ipk`)
 
 ## Cómo reproduce
 
@@ -22,7 +22,7 @@ Desde la 4.0 la app se hizo de nuevo y reproduce igual que las apps IPTV comunes
 - `appinfo.json` declara `requiredPermissions: ["media.operation", "media.query"]` para las llamadas a `com.webos.media` (en webOS 2 y 3 no hacen falta; en los más nuevos sí). Esas llamadas van dentro de `try/catch` y, si la TV las rechaza, el menú de idiomas sigue funcionando con lo que sepa.
 - En PC, si la página trae `hls.js`, se usa solo como respaldo para HLS; en la TV nunca.
 
-## webOS 2.0 (4.2.1 a 4.2.6)
+## webOS 2.0 (4.2.1 a 4.2.7)
 
 Solo en webOS 2.0 (Chrome 38); webOS 3.0 y más nuevos no cambian.
 
@@ -36,6 +36,7 @@ Solo en webOS 2.0 (Chrome 38); webOS 3.0 y más nuevos no cambian.
 - **4.2.3 – películas 4K (reemplaza el bloqueo de la 4.2.2):** ya no se bloquea ni se avisa. En 4K (nombre 4K/UHD/2160 o `videoWidth >= 3840`) «Continuar» y adelantar no tocan `currentTime`: la app vuelve a abrir el video en el minuto pedido con `mediaOption` `option.transmission.playTime.start` (ms), como documenta LG. Mientras carga, la barra muestra ese minuto («Yendo a mm:ss…»). Si la TV no respeta ese inicio, avisa una vez, conserva el punto guardado y no vuelve a intentarlo con esa película.
 - **4.2.3 – subtítulos que dibuja la TV:** en los MKV la app tapa con negro la franja de abajo (13 % o la banda negra de la película), donde el chip dibuja la primera pista. «Tapar subtítulos de la TV: Sí/No» en «Audio y subtítulos». Los subtítulos elegidos en la app se ven encima. Se mantienen el aviso de 4 s de «Desactivado» y «Abrir en Reproductor de la TV».
 - **4.2.6 – sin Modo Fluido; películas y series en el reproductor de la TV:** se quitó por completo el Modo Fluido (servicio, FFmpeg y sus avisos): el instalador vuelve a llevar solo la app. En webOS 2.0, las películas y series se abren en el reproductor de LG (`com.webos.app.photovideo`, y `com.webos.app.mediadiscovery` si el primero falla), como IPTV Smarters: adelanta en 4K sin volver a 0:00 y maneja sus propios idiomas y subtítulos. Ajustes › «Reproductor de películas»: **Nativo de TV** (por defecto en webOS 2.0, recomendado para 4K) o **Interno de la app**. Si la TV no deja abrir su reproductor, la película se abre en la app. Los canales en vivo y webOS 3.0+ siguen igual. El reproductor de la TV no recibe el minuto: al continuar, la app avisa por dónde ibas.
+- **4.2.7 – corrector de cabecera MKV (servicio liviano, sin FFmpeg):** el instalador vuelve a llevar un servicio pequeño (`servicio/service.js`, Node, puerto local 9198) que solo usa webOS 2.0 con películas y series `.mkv`. Pasa el video tal cual y corrige unos pocos bytes del principio del archivo: (1) las pistas de subtítulos quedan ocultas para el chip de la TV (antes dibujaba solo la marcada «predeterminada/forzada», p. ej. «Español Forzado», aunque en la app estuvieran apagados); (2) si el índice de saltos (Cues) solo estaba anotado al final del archivo (pasa en 4K pesadas como Clayface), se enlaza desde el principio y la TV ya no vuelve a 0:00 al adelantar. No usa `setSubtitleEnable` ni `com.webos.media`. Los idiomas y subtítulos que eliges en la app se leen directo del proveedor y siguen igual. Si el servicio no responde, el video se abre directo como antes. Ajustes › «Reproductor de películas» vuelve a **Interno de la app** por defecto (con «Continuar viendo»); **Nativo de TV** sigue como opción. webOS 3.0+ y los canales en vivo no cambian.
 - **Capa de subtítulos de la app:** solo dibuja el subtítulo que el usuario eligió en «Audio y subtítulos»; las pistas que el navegador activaría solas (default) se ocultan mientras esté en «Desactivado». El menú de idiomas y subtítulos no cambió.
 
 ## Qué trae
@@ -51,7 +52,7 @@ Solo en webOS 2.0 (Chrome 38); webOS 3.0 y más nuevos no cambian.
 
 ## Instalar
 
-1. Descarga `instalador/YarcoTV_4.2.6.ipk` e instálalo en modo desarrollador (webOS Dev Manager o `ares-install`).
+1. Descarga `instalador/YarcoTV_4.2.7.ipk` e instálalo en modo desarrollador (webOS Dev Manager o `ares-install`).
 2. Si ya tienes una versión 3.x, la app ofrece la 4.0 sola al abrirla («Instalar ahora»).
 
 La app no trae ninguna cuenta ni lista: cada usuario usa la suya.

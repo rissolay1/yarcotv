@@ -1,0 +1,6 @@
+{
+  "name": "com.yarcotv.app.service",
+  "version": "10.0.0",
+  "description": "YarcoTV - corrector de cabecera MKV (webOS 2.0)",
+  "main": "service.js"
+}
