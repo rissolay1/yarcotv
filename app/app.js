@@ -7,7 +7,7 @@
    el video carga; los idiomas se piden cuando el video ya avanza. */
 (function () {
   'use strict';
-  var VERSION = '4.2.1';
+  var VERSION = '4.2.2';
   /* versión de fábrica: a la que se puede volver desde Ajustes si una actualización futura falla */
   var FAB_VER = '4.1.2';
   var FAB_URL = window.RT_FABURL || 'https://raw.githubusercontent.com/rissolay1/yarcotv/fabrica-' + FAB_VER + '/app/';
@@ -1821,7 +1821,9 @@
   }
   function plSave() {
     if (!PL || PL.live || !V || !PL.started) { return; }
-    if (PL.w2back && (V.currentTime || 0) < 3) { return; }   /* webOS 2: volvió a 0:00 por un salto fallido: se conserva el punto guardado */
+    if (PL.w2back && (V.currentTime || 0) < 3) { return; }
+    /* webOS 2: se pidió empezar en un punto (continuar) y la TV empezó en 0:00 (pasa en 4K): no se pisa el punto guardado */
+    if (w2Is4K() && PL.seekTo > 30 && (V.currentTime || 0) < PL.seekTo - 60) { return; }   /* webOS 2: volvió a 0:00 por un salto fallido: se conserva el punto guardado */
     histSave(PL.it, V.currentTime || 0, V.duration || 0);
   }
 
@@ -2035,6 +2037,31 @@
     var seq = PL.seq;
     setTimeout(function () { if (PL && PL.seq === seq && PL.started) { tracksAsk(); } }, 2500);
   }
+  /* webOS 2: «Abrir en Reproductor de la TV». Se guarda el punto, se pausa y se libera el <video> de la app
+     y se abre el reproductor del sistema de LG (permite adelantar en 4K y cambiar o apagar sus subtítulos). */
+  function w2OpenSystem() {
+    if (!PL || PL.live) { return; }
+    var url = PL.w2final || PL.w2url || PL.urls[PL.ui], title = String(PL.it && PL.it.name || 'YarcoTV'), at = V ? V.currentTime || 0 : 0, big = w2Is4K();
+    plSave();
+    destruirReproductor();
+    spin(true, 'Abriendo el reproductor de la TV…');
+    var go = function (ok) {
+      if (!PL) { return; }
+      if (ok) { spin(false); plExit(); return; }
+      toast('No se pudo abrir el reproductor de la TV.', 5000);
+      /* en 4K volver a abrir en el punto reiniciaría a 0:00: se vuelve a la ficha con el punto guardado */
+      if (big) { spin(false); plExit(); } else { plOpen(PL.ui, at); }
+    };
+    try {
+      if (WEBOS && WEBOS.service && WEBOS.service.request && typeof PalmServiceBridge !== 'undefined') {
+        WEBOS.service.request('luna://com.webos.applicationManager', { method: 'launch',
+          parameters: { id: 'com.webos.app.photovideo', params: { target: url, title: title } },
+          onSuccess: function () { go(true); }, onFailure: function () { go(false); } });
+        return;
+      }
+    } catch (e) {}
+    luna('luna://com.webos.applicationManager/launch', { id: 'com.webos.app.photovideo', params: { target: url, title: title } }, function (r) { go(!!(r && r.returnValue)); });
+  }
   /* webOS 2: el reproductor de videos de la TV (abre MKV con los códecs del sistema) */
   function w2System(url, title, cb) {
     var apps = ['com.webos.app.photovideo', 'com.webos.app.mediadiscovery'], i = 0;
@@ -2149,6 +2176,7 @@
     B.push({ id: 'tr', t: '◉ Audio y subtítulos', ok: tracksMenu });
     if (it.k === 'ep') { B.push({ id: 'nx', t: '▶▶ Siguiente capítulo', ok: function () { var n = nextEp(PL.it); if (n) { playVod(n, PL.series, false); } else { toast('Es el último capítulo.'); } } }); B.push({ id: 'eps', t: '☰ Capítulos', ok: epsMenu }); }
     if (!PL.live) { B.push({ id: 'st', t: '↺ Desde el inicio', ok: function () { seekTo(0); } }); }
+    if (esWebOS2 && !PL.live) { B.push({ id: 'sys', t: '▣ Abrir en Reproductor de la TV', ok: w2OpenSystem }); }
     if (PL.live) { B.push({ id: 'chs', t: '☰ Canales', ok: chMenu }); B.push({ id: 'fav', t: isFav(it) ? '✓ En Mis canales' : '＋ Mis canales', ok: function () { var on = favToggle(PL.it); toast(on ? 'Agregado a Mis canales' : 'Quitado de Mis canales'); hudBuild(); hudPaint(); } }); }
     PL.btns = [];
     for (var i = 0; i < B.length; i++) {
@@ -2191,6 +2219,7 @@
   /* saltos: se acumulan los toques y se aplica uno solo al soltar */
   function seekStep(dir) {
     if (!V || !PL.started) { return; }
+    if (w2Is4K()) { PL.acc = 0; hudShow(true); barPaint(); w2Msg4K(); return; }   /* webOS 2, 4K: cambiar currentTime reinicia a 0:00 */
     var t = now();
     PL.accN = t - PL.lastKeyAt < 600 ? PL.accN + 1 : 0; PL.lastKeyAt = t;
     var step = PL.accN > 12 ? 60 : PL.accN > 5 ? 30 : 10;
@@ -2209,12 +2238,20 @@
     if (!sk || !sk.length || !b || !isFinite(b) || b <= a + 5) { return null; }
     return { a: a, b: b };
   }
+  /* webOS 2: película 4K. La TV informa 3840 de ancho; además muchas listas llaman «4K» a archivos muy pesados
+     que la TV entrega como 1920: también se toman por 4K si el nombre lo dice. */
+  function w2Is4K() {
+    if (!esWebOS2 || !PL || PL.live || !V) { return false; }
+    return V.videoWidth >= 3840 || /(^|[^a-z0-9])(4k|uhd|2160p?)([^a-z0-9]|$)/i.test(String(PL.it && PL.it.name || ''));
+  }
+  function w2Msg4K() { toast("Película 4K: usa 'Abrir en Reproductor de la TV' en el menú para adelantar sin que se reinicie", 6000); }
   function w2NoSeekMsg() {
     var big = V && (V.videoWidth > 1920 || V.videoHeight > 1088);
     toast(big ? 'Este video 4K no permite adelantar en webOS 2.0' : 'Este video no permite adelantar en webOS 2.0', 4000);
   }
   function seekTo(s, tries) {
     if (!V || !PL.started) { return; }
+    if (w2Is4K() && s > 1) { PL.acc = 0; barPaint(); w2Msg4K(); return; }   /* webOS 2, 4K: no se toca currentTime */
     if (esWebOS2) {
       /* webOS 2: solo dentro del tramo que la TV dice que se puede saltar; si no hay tramo (0 / Infinity)
          o el video ya volvió a 0:00 al adelantar, no se salta: así no se pierde el punto de la película */
@@ -2516,7 +2553,7 @@
     }
     var note = guess ? 'La TV no dio los nombres de los idiomas: prueba los números.' : (PL.started ? '' : 'Espera a que empiece el video.');
     if (aNote) { note = (note ? note + ' ' : '') + aNote; }
-    if (esWebOS2 && !PL.live) { note = (note ? note + ' ' : '') + 'Si ves subtítulos que no elegiste, apágalos en la TV: Ajustes › Accesibilidad › Subtítulos.'; }
+    if (esWebOS2 && !PL.live) { note = (note ? note + ' ' : '') + 'Si ves subtítulos que no elegiste, apágalos con el botón SUBTITLE o en Ajustes de la TV > Accesibilidad.'; }
     if (PL.probing) { note = (note ? note + ' ' : '') + 'Leyendo los subtítulos del archivo…'; }
     if (mkvOnly) { note = (note ? note + ' ' : '') + 'Los subtítulos marcados «imagen» (PGS/VobSub) no se pueden dibujar; los de texto sí.'; }
     var f = null;
@@ -2563,7 +2600,7 @@
     if (i == null) {
       SUBS.emb = null; SUBS.cues = []; SUBS.last = null; subShow('');
       if (esWebOS2 && sb) { sb.style.display = 'none'; }
-      toast(esWebOS2 ? 'Subtítulos: Desactivado. Si la TV sigue mostrando subtítulos: Ajustes › Accesibilidad › Subtítulos.' : 'Subtítulos desactivados', esWebOS2 ? 6000 : 0);
+      toast(esWebOS2 ? 'Si aún ves subtítulos en pantalla, apágalos con el botón SUBTITLE o en Ajustes de la TV > Accesibilidad' : 'Subtítulos desactivados', esWebOS2 ? 4000 : 0);
       return;
     }
     if (sb) { sb.style.display = ''; }
