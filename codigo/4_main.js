@@ -455,14 +455,21 @@
           { t: 'Automático (esta TV: ' + (W2AUTO ? 'sí' : 'no') + ')', sel: !m, ok: function () { store.del('v4_w2'); w2Detect(); resetViews(); setBuild(); } },
           { t: 'Activado', sel: m === 'on', ok: function () { store.set('v4_w2', 'on'); w2Detect(); resetViews(); setBuild(); } },
           { t: 'Desactivado', sel: m === 'off', ok: function () { store.set('v4_w2', 'off'); w2Detect(); resetViews(); setBuild(); } }]);
-      } },
+      } }
+    ].concat(esWebOS2 ? [
+      { t: 'Reproductor de películas', v: store.get('v4_vodp', 'tv') === 'app' ? 'Interno de la app' : 'Nativo de TV', ok: function () {
+        var m = store.get('v4_vodp', 'tv');
+        pop('Reproductor de películas', 'Películas y series. «Nativo de TV» abre el reproductor de LG: adelanta las películas 4K al instante sin volver a 0:00 y maneja sus propios idiomas y subtítulos. Los canales en vivo siempre van en la app.', [
+          { t: 'Nativo de TV (Recomendado para 4K)', sel: m !== 'app', ok: function () { store.del('v4_vodp'); setBuild(); } },
+          { t: 'Interno de la app', sel: m === 'app', ok: function () { store.set('v4_vodp', 'app'); setBuild(); } }]);
+      } }] : []).concat([
       { t: 'Borrar «Continuar viendo»', v: '', ok: function () { pop('¿Borrar «Continuar viendo»?', 'Se olvida por dónde ibas en cada película y serie de esta lista.', [{ t: 'Borrar', ok: function () { store.del('v4_h_' + SRC); toast('Listo'); } }, { t: 'Cancelar' }], { f: 1 }); } },
       { t: 'Buscar actualizaciones', v: 'Versión ' + VERSION, ok: function () { checkUpdate(true); } },
       { t: 'Versión de fábrica', v: (window.RT_FAB || VERSION === FAB_VER ? 'En uso · ' : 'Volver a la ') + FAB_VER, ok: fabMenu },
       { t: 'Acerca de YarcoTV', v: '', ok: function () {
         pop('YarcoTV ' + VERSION, 'Tu lista IPTV en tu TV LG. Los videos se reproducen directo con el reproductor de la TV. El contenido para adultos está siempre oculto.' +
           '\nTV: ' + (DEV.model ? DEV.model + ' · ' : '') + (DEV.sdk ? 'webOS ' + DEV.sdk : OLDWK ? 'webOS 1/2' : CHROME ? 'navegador Chrome ' + CHROME : 'desconocida'), [{ t: 'Cerrar' }]);
-      } }];
+      } }]);
     var L = $('vSet'); L.innerHTML = '<div class="setL"></div>'; var box = L.firstChild; SET.els = [];
     for (var i = 0; i < SET.opts.length; i++) {
       (function (i) {

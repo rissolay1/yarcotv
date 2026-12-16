@@ -1,5 +1,5 @@
 {
   "version": "1.0.0",
-  "latest": "4.2.5",
-  "notas": "webOS 2.0: arreglado el «error 0» del Modo Fluido (ahora MP4 con audio AAC, como la 3.x). Si aún falla, el aviso muestra el error exacto y las películas 4K se abren en el Reproductor de la TV. Requiere instalar el .ipk (trae el servicio)."
+  "latest": "4.2.6",
+  "notas": "webOS 2.0: películas y series se abren en el reproductor de la TV (adelanta en 4K sin volver a 0:00). Se puede cambiar en Ajustes › Reproductor de películas. Se quitó el Modo Fluido: la app vuelve a ser liviana. Los subtítulos solo aparecen si los eliges."
 }

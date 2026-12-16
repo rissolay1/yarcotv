@@ -2,7 +2,7 @@
 
 App para televisores LG con webOS (webOS 2 y 3, modelos 2015–2016, y más nuevos) que reproduce tu propia lista IPTV (cuenta Xtream): TV en vivo, películas y series, con un diseño al estilo de las apps de streaming.
 
-Versión actual: **4.2.5** (instalador `instalador/YarcoTV_4.2.5.ipk`)
+Versión actual: **4.2.6** (instalador `instalador/YarcoTV_4.2.6.ipk`)
 
 ## Cómo reproduce
 
@@ -22,7 +22,7 @@ Desde la 4.0 la app se hizo de nuevo y reproduce igual que las apps IPTV comunes
 - `appinfo.json` declara `requiredPermissions: ["media.operation", "media.query"]` para las llamadas a `com.webos.media` (en webOS 2 y 3 no hacen falta; en los más nuevos sí). Esas llamadas van dentro de `try/catch` y, si la TV las rechaza, el menú de idiomas sigue funcionando con lo que sepa.
 - En PC, si la página trae `hls.js`, se usa solo como respaldo para HLS; en la TV nunca.
 
-## webOS 2.0 (4.2.1 a 4.2.5)
+## webOS 2.0 (4.2.1 a 4.2.6)
 
 Solo en webOS 2.0 (Chrome 38); webOS 3.0 y más nuevos no cambian.
 
@@ -35,9 +35,8 @@ Solo en webOS 2.0 (Chrome 38); webOS 3.0 y más nuevos no cambian.
 - **4.2.2 – «Desactivado»:** además de ocultar la capa de la app, aviso de 4 s: «Si aún ves subtítulos en pantalla, apágalos con el botón SUBTITLE o en Ajustes de la TV > Accesibilidad» (el chip de webOS 2.0 dibuja la primera pista del MKV por su cuenta).
 - **4.2.3 – películas 4K (reemplaza el bloqueo de la 4.2.2):** ya no se bloquea ni se avisa. En 4K (nombre 4K/UHD/2160 o `videoWidth >= 3840`) «Continuar» y adelantar no tocan `currentTime`: la app vuelve a abrir el video en el minuto pedido con `mediaOption` `option.transmission.playTime.start` (ms), como documenta LG. Mientras carga, la barra muestra ese minuto («Yendo a mm:ss…»). Si la TV no respeta ese inicio, avisa una vez, conserva el punto guardado y no vuelve a intentarlo con esa película.
 - **4.2.3 – subtítulos que dibuja la TV:** en los MKV la app tapa con negro la franja de abajo (13 % o la banda negra de la película), donde el chip dibuja la primera pista. «Tapar subtítulos de la TV: Sí/No» en «Audio y subtítulos». Los subtítulos elegidos en la app se ven encima. Se mantienen el aviso de 4 s de «Desactivado» y «Abrir en Reproductor de la TV».
-- **4.2.4 – Modo Fluido (reemplaza la apertura con `mediaOption` de la 4.2.3, que hacía aparecer subtítulos del MKV):** las películas normales vuelven a ir directo como en la 4.2.1 (sin servicio ni FFmpeg). Solo en webOS 2.0, las películas 4K (`videoWidth >= 3840`, o nombre 4K/UHD/2160: los «4K» de las listas suelen ser MKV de 7–10 GB que la TV entrega como 1920) se abren por el servicio de la app con FFmpeg en **copia directa** (`-c copy`, sin recodificar), **sin subtítulos** (`-sn -dn`) y **desde el segundo pedido** (`-ss`), en MPEG-TS. Adelantar y «Continuar viendo» son un pedido nuevo: la TV nunca salta dentro del MKV. El botón «Modo Fluido: Sí/No» del reproductor lo prende o apaga para cualquier película. Con varios audios, el idioma se elige en «Audio y subtítulos» (FFmpeg entrega ese). Al salir de la película o cambiar de video se corta FFmpeg de inmediato (`/flstop` y, al salir del reproductor, se cancela la suscripción al servicio); con control de flujo, FFmpeg espera si la TV no lee (no acumula memoria). Si el servicio o FFmpeg fallan, la película se abre de forma normal con un aviso.
-- **Servicio (`servicio/`, v9):** `service.js` (Node 0.10, ES5) + FFmpeg 7.0.2 estático armhf (el mismo de la 3.0.5; SHA-256 del binario `0afba4a11110e6e402053e0fc14c33a7eb207d7a588688ae87dba471a0f06c71`). El binario no está en git (`.gitignore`): `codigo/pack.sh` → `codigo/mkpkg.py` lo toma de `servicio/ffmpeg` y arma el `.ipk` con ffmpeg 755.
-- **4.2.5 – arreglo del «error 0» del Modo Fluido:** la 4.2.4 entregaba MPEG-TS con el audio EAC3 copiado y el reproductor de webOS 2.0 lo rechazaba (error 0). Ahora el servicio entrega como la 3.x que funcionaba en la TV: **MP4 fragmentado, imagen copiada (`-c:v copy`), audio a AAC estéreo** (solo se copia si ya es AAC/MP3), `-sn -dn`, `-ss`. Si la TV cierra y vuelve a pedir el mismo video enseguida, el servicio lo reusa (3 s). Con enlaces `https` se agrega `-tls_verify 0`. Si el Modo Fluido falla, el aviso muestra el error exacto (lo que dijo FFmpeg, vía `/flerr`, o el error del servicio de Luna) y, si es una película 4K, se abre en el **Reproductor de la TV** (`com.webos.app.photovideo`) con el enlace de la película; si no es 4K, de forma normal. El punto de «Continuar viendo» no se pisa.
+- **4.2.6 – sin Modo Fluido; películas y series en el reproductor de la TV:** se quitó por completo el Modo Fluido (servicio, FFmpeg y sus avisos): el instalador vuelve a llevar solo la app. En webOS 2.0, las películas y series se abren en el reproductor de LG (`com.webos.app.photovideo`, y `com.webos.app.mediadiscovery` si el primero falla), como IPTV Smarters: adelanta en 4K sin volver a 0:00 y maneja sus propios idiomas y subtítulos. Ajustes › «Reproductor de películas»: **Nativo de TV** (por defecto en webOS 2.0, recomendado para 4K) o **Interno de la app**. Si la TV no deja abrir su reproductor, la película se abre en la app. Los canales en vivo y webOS 3.0+ siguen igual. El reproductor de la TV no recibe el minuto: al continuar, la app avisa por dónde ibas.
+- **Capa de subtítulos de la app:** solo dibuja el subtítulo que el usuario eligió en «Audio y subtítulos»; las pistas que el navegador activaría solas (default) se ocultan mientras esté en «Desactivado». El menú de idiomas y subtítulos no cambió.
 
 ## Qué trae
 
@@ -52,7 +51,7 @@ Solo en webOS 2.0 (Chrome 38); webOS 3.0 y más nuevos no cambian.
 
 ## Instalar
 
-1. Descarga `instalador/YarcoTV_4.2.5.ipk` e instálalo en modo desarrollador (webOS Dev Manager o `ares-install`).
+1. Descarga `instalador/YarcoTV_4.2.6.ipk` e instálalo en modo desarrollador (webOS Dev Manager o `ares-install`).
 2. Si ya tienes una versión 3.x, la app ofrece la 4.0 sola al abrirla («Instalar ahora»).
 
 La app no trae ninguna cuenta ni lista: cada usuario usa la suya.
