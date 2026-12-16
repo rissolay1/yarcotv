@@ -27,6 +27,8 @@
       var src0 = document.createElement('source');
       src0.setAttribute('src', url);
       if (mode === 'opt') { src0.setAttribute('type', (type || (/\/live\//i.test(url) ? MIMES.ts : MIMES.mp4)) + MOPT); }
+      /* webOS 2, saltos en 4K: el reproductor de LG arranca directo en ese punto (mediaOption transmission.playTime.start, en ms) */
+      if (mode === 'start') { src0.setAttribute('type', MIMES.mp4 + ';mediaOption=' + escape(JSON.stringify({ option: { transmission: { playTime: { start: Math.round((PL.w2jump || 0) * 1000) } } } }))); }
       src0.addEventListener('error', function () { if (V === v) { onVid('error'); } }, false);
       v.appendChild(src0);
       try { v.load(); } catch (e0) {}
@@ -51,6 +53,7 @@
     if (PL && PL.hls) { try { PL.hls.destroy(); } catch (e0) {} PL.hls = null; }
     SUBS.cues = []; SUBS.i = 0; SUBS.on = -1; SUBS.emb = null; subShow('');
     var sbx = $('subBox'); if (sbx) { sbx.style.display = ''; }   /* «Desactivado» oculta la capa solo en ese video */
+    var w2m = $('w2mask'); if (w2m) { w2m.style.display = 'none'; }
     if (!V) { return; }
     var v = V; V = null;
     try { v.pause(); } catch (e1) {}
@@ -108,8 +111,8 @@
   function plSave() {
     if (!PL || PL.live || !V || !PL.started) { return; }
     if (PL.w2back && (V.currentTime || 0) < 3) { return; }
-    /* webOS 2: se pidió empezar en un punto (continuar) y la TV empezó en 0:00 (pasa en 4K): no se pisa el punto guardado */
-    if (w2Is4K() && PL.seekTo > 30 && (V.currentTime || 0) < PL.seekTo - 60) { return; }   /* webOS 2: volvió a 0:00 por un salto fallido: se conserva el punto guardado */
+    if (esWebOS2 && PL.w2keep && (V.currentTime || 0) < PL.w2keep) { return; }   /* webOS 2: no se puede volver al punto guardado: no se pisa hasta pasarlo */
+    if (esWebOS2 && PL.seekTo > 30 && (V.currentTime || 0) < PL.seekTo - 60 && !PL.w2userBack) { return; }   /* webOS 2: no empezó donde se pidió: se conserva el punto guardado */   /* webOS 2: volvió a 0:00 por un salto fallido: se conserva el punto guardado */
     histSave(PL.it, V.currentTime || 0, V.duration || 0);
   }
 
@@ -118,18 +121,23 @@
     var seq = ++PL.seq;
     /* webOS 2: cada intento es una dirección + con o sin type/mediaOption */
     if (!alt) { PL.w2tried = {}; PL.w2orig = PL.urls[n]; PL.w2code = 0; PL.w2log = []; PL.w2st = null; PL.w2sts = {}; PL.w2httpsDead = false; PL.w2chk = false; alt = { u: PL.urls[n], typed: false }; }
+    if (esWebOS2 && !PL.live && at > 30 && !alt.typed) {
+      var wm = w2Mode();
+      if (wm === 'jump' || (wm !== 'bad' && w2Is4K())) { alt = { u: alt.u, typed: 'start' }; PL.w2jump = at; PL.w2jumpFrom = at; }
+      else if (wm === 'bad') { PL.w2back = true; PL.w2noSeek = true; PL.w2keep = at; toast('En webOS 2.0 esta película no puede empezar en ' + clock(at) + ': empieza desde el inicio.', 6000); at = 0; }
+    }
     PL.w2last = false; PL.openAt0 = now();
     PL.w2att = alt; PL.w2url = alt.u; PL.w2tried[alt.u + '|' + (alt.typed ? 1 : 0)] = true;
     PL.ui = n; PL.started = false; PL.seekTo = at || 0; PL.seekDone = !at; PL.openAt = now(); PL.c0 = -1; PL.gotMeta = false;
     PL.stalls = PL.stalls || 0; PL.tasked = false; PL.userPause = false; PL.metaRead = false; PL.html = { audio: [], subs: [] };
-    cls($('plMsg'), 'on', false); spin(true, PL.live ? 'Abriendo el canal…' : 'Cargando…');
+    cls($('plMsg'), 'on', false); spin(true, PL.live ? 'Abriendo el canal…' : alt.typed === 'start' ? 'Yendo a ' + clock(PL.w2jump || 0) + '…' : 'Cargando…');
     var v = vidNew();
     setTimeout(function () {
       if (!PL || PL.seq !== seq || V !== v) { return; }
       if (!esWebOS2) { vidSource(v, PL.urls[n]); vPlay(); return; }
       /* webOS 2: arranque directo, sin consultas previas: la dirección tal cual, sin type (salvo el intento con mediaOption) */
       PL.w2final = PL.w2url;
-      vidSource(v, PL.w2url, alt.typed ? 'opt' : 'none'); vPlay();
+      vidSource(v, PL.w2url, alt.typed === 'start' ? 'start' : alt.typed ? 'opt' : 'none'); vPlay();
     }, 120);
     clearInterval(PL.wd);
     PL.wd = setInterval(function () { watch(seq); }, 1000);
@@ -179,6 +187,7 @@
   /* anota cómo terminó el intento actual y pasa al siguiente; devuelve false si no quedan */
   function w2Next(why, skipSame) {
     var a = PL.w2att || {}, nx;
+    if (a.typed === 'start') { w2JumpFailed(why); return true; }   /* el salto con punto de inicio no abrió: se vuelve donde estaba */
     var fu = PL.w2final || a.u || '', ex = /\.([a-z0-9]{2,4})(\?|$)/i.exec(fu.split('?')[0] + '?');
     PL.w2log.push((/^https/i.test(fu) ? 'https' : 'http') + ' ' + (ex ? '.' + ex[1].toLowerCase() : '') + (a.typed ? ' +type' : '') + ' ✗ ' + why + (PL.w2st != null && PL.w2st > 0 ? ' (HTTP ' + PL.w2st + ')' : ''));
     nx = w2Alt(skipSame);
@@ -216,6 +225,7 @@
   function onVid(n) {
     if (!PL) { return; }
     if (n === 'loadedmetadata' && !PL.metaRead) { PL.metaRead = true; htmlTracks(); watchTracks(); }
+    if (esWebOS2 && (n === 'loadedmetadata' || n === 'playing')) { w2Mask(); }
     if (n === 'playing' && PL.metaRead) { htmlTracks(); }   /* la TV puede tardar en anunciar subtítulos internos */
     if (n === 'canplaythrough') { PL.w2ct = true; }
     if (n === 'seeked' || n === 'playing') { PL.isSeeking = false; }
@@ -226,6 +236,7 @@
     if ((n === 'waiting' || n === 'stalled') && esWebOS2 && PL.started && !PL.w2stall) { PL.w2stall = now(); PL.w2stallC = V ? V.currentTime || 0 : 0; }
     if (n === 'loadedmetadata' || n === 'canplay') {
       PL.gotMeta = true;
+      if (!PL.seekDone && PL.seekTo > 0 && PL.w2att && PL.w2att.typed === 'start') { PL.seekDone = true; }
       if (!PL.seekDone && PL.seekTo > 0) {
         PL.seekDone = true;
         var dd = V.duration && isFinite(V.duration) ? V.duration : 0;
@@ -244,6 +255,7 @@
     else if (n === 'ended') { plEnded(); }
     else if (n === 'error') {
       var code = V && V.error ? V.error.code : 0;
+      if (!PL.started && esWebOS2 && PL.w2att && PL.w2att.typed === 'start') { w2JumpFailed('error ' + code); return; }
       if (!PL.started && esWebOS2) {
         PL.w2code = code || PL.w2code || 0;
         if (w2Next(code ? 'error ' + code : 'error sin código')) { return; }
@@ -259,11 +271,75 @@
     if (!PL || !V || PL.w2pre == null) { return; }
     var pre = PL.w2pre, goal = PL.w2goal || 0, c = V.currentTime || 0;
     PL.w2pre = null;
-    if (c < 3 && goal > 10 && Math.abs(goal - c) > 10) {
-      PL.w2noSeek = true; PL.seeking = false; PL.isSeeking = false;
-      w2NoSeekMsg();
-      if (pre > 3) { histSave(PL.it, pre, V.duration || 0); PL.w2back = true; try { V.currentTime = pre; } catch (e) {} }
-    }
+    if (c < 3 && goal > 10 && Math.abs(goal - c) > 10) { w2SeekFail(goal, pre); }
+  }
+  /* webOS 2: el chip de la TV dibuja siempre la primera pista de subtítulos del MKV (no se puede apagar desde una app;
+     LG lo corrigió recién en webOS 3). En películas panorámicas los dibuja en la banda negra de abajo: se tapa esa
+     banda con negro (no se ve diferencia) para que «Desactivado» no muestre nada. Los subtítulos de la app van encima. */
+  /* la franja va sola en los MKV (donde el chip dibuja sus subtítulos); el usuario puede quitarla con «Tapar subtítulos de la TV: No» */
+  function w2MaskOn() {
+    var u = store.get('v4_w2mask', null);
+    if (u !== null) { return !!u; }
+    return /mkv/i.test(String(PL && PL.it && PL.it.ext || '')) || /\.mkv(\?|$)/i.test(String(PL && (PL.w2url || PL.urls && PL.urls[PL.ui]) || ''));
+  }
+  function w2Mask() {
+    var pl = $('pl'), m = $('w2mask');
+    if (!esWebOS2 || !pl || !V || !PL || PL.live) { if (m) { m.style.display = 'none'; } return; }
+    var vw = V.videoWidth, vh = V.videoHeight, W = pl.clientWidth || window.innerWidth, H = pl.clientHeight || window.innerHeight;
+    var band = vw && vh && W && H ? Math.floor((H - W * vh / vw) / 2) - 2 : 0;
+    if (band < H * 0.06) { band = 0; }   /* imagen casi 16:9: no hay banda propia que tapar */
+    /* «Tapar subtítulos de la TV» (lo elige el usuario): tapa la parte de abajo donde el chip los dibuja,
+       también en películas que traen las bandas negras dentro de la imagen */
+    if (w2MaskOn()) { band = Math.max(band, Math.round(H * 0.13)); }
+    if (!band) { if (m) { m.style.display = 'none'; } return; }
+    if (!m) { m = document.createElement('div'); m.id = 'w2mask'; pl.insertBefore(m, $('plSpin')); }
+    m.style.cssText = 'position:absolute;left:0;bottom:0;width:100%;height:' + band + 'px;background:#000;z-index:4;pointer-events:none;display:block';
+  }
+  /* webOS 2: lo aprendido de cada película: 'jump' = adelantar reabriendo en el punto funciona; 'bad' = esta TV no puede */
+  function w2Key() { return 'v4_w2ns_' + SRC + '_' + hKey(PL.it); }
+  function w2Mode() { return PL && !PL.live ? store.get(w2Key(), '') : ''; }
+  /* webOS 2: hay que adelantar reabriendo: 4K, o un archivo que ya volvió a 0:00 al adelantar */
+  function w2Is4K() {
+    if (!esWebOS2 || !PL || PL.live) { return false; }
+    return (V && V.videoWidth >= 3840) || /(^|[^a-z0-9])(4k|uhd|2160p?)([^a-z0-9]|$)/i.test(String(PL.it && PL.it.name || ''));
+  }
+  function w2Big() { return !!(PL && V && (PL.w2reset || w2Mode() === 'jump' || w2Is4K() || V.videoWidth > 1920 || V.videoHeight > 1088)); }
+  /* webOS 2: el salto falló (la TV volvió a 0:00 o se trabó). Se guarda el punto anterior y se reabre en el punto pedido. */
+  function w2SeekFail(goal, pre) {
+    if (!PL || PL.live) { return; }
+    PL.seeking = false; PL.isSeeking = false; PL.w2pre = null;
+    if (pre > 3) { histSave(PL.it, pre, V && V.duration || 0); PL.w2back = true; }
+    if (w2Mode() === 'bad' || PL.w2jumpTry) { w2GiveUp(pre); return; }
+    PL.w2reset = true;
+    w2Jump(goal > 3 ? goal : pre);
+  }
+  /* webOS 2: esta película no se puede adelantar en esta TV: se avisa, se bloquean los saltos y no se pierde el punto guardado */
+  function w2GiveUp(pre) {
+    store.set(w2Key(), 'bad');
+    PL.w2noSeek = true; PL.w2back = true; PL.w2reset = false;
+    if (pre > 3) { histSave(PL.it, pre, V && V.duration || 0); PL.w2keep = Math.max(PL.w2keep || 0, pre); }
+    w2NoSeekMsg();
+  }
+  /* webOS 2, 4K: cambiar currentTime hace que la TV reinicie el video desde 0:00. En su lugar se vuelve a abrir
+     el enlace y se le pide al reproductor de LG que arranque en ese punto (mediaOption playTime.start). */
+  function w2Jump(s) {
+    if (!PL || PL.live) { return; }
+    if (w2Mode() === 'bad') { w2NoSeekMsg(); return; }
+    var cur = V ? V.currentTime || 0 : 0;
+    if (cur > 3 && !PL.w2back) { histSave(PL.it, cur, V && V.duration || 0); }
+    PL.w2jumpFrom = PL.w2back ? (histPos(PL.it) || {}).pos || cur : cur;
+    PL.w2jump = s; PL.w2jumpTry = (PL.w2jumpTry || 0) + 1; PL.acc = 0; PL.seekGoal = s; PL.seekAt = now(); PL.w2good = 0;
+    PL.stalls = 0; PL.seeking = false; PL.isSeeking = false; PL.w2pre = null;
+    spin(true, 'Yendo a ' + clock(s) + '…');
+    plOpen(PL.ui, s, { u: PL.w2final || PL.w2url || PL.urls[PL.ui], typed: 'start' });
+  }
+  /* la apertura con punto de inicio no funcionó: se avisa y se abre de forma normal donde estaba */
+  function w2JumpFailed(why) {
+    var back = PL.w2jumpFrom || 0;
+    store.set(w2Key(), 'bad'); PL.w2noSeek = true; PL.w2reset = false; PL.w2back = true;
+    w2NoSeekMsg();
+    if (PL.w2log) { PL.w2log.push('salto con mediaOption ✗ ' + why); }
+    plOpen(PL.ui, back, { u: PL.w2final || PL.w2url || PL.urls[PL.ui], typed: false });
   }
   /* cada segundo: ¿la imagen avanza? */
   function watch(seq) {
@@ -277,6 +353,12 @@
         else if (c > PL.c0 + 0.4) { started(); return; }
       }
       /* webOS 2: 20 s sin imagen con otra forma pendiente (https → http, .m3u8): se prueba esa */
+      /* webOS 2, salto reabriendo en un punto: el proveedor puede tardar en responder; se espera hasta 60 s antes de darlo por fallido */
+      if (esWebOS2 && PL.w2att && PL.w2att.typed === 'start') {
+        if (el2 > 60000) { w2JumpFailed('sin respuesta en 60 s'); return; }
+        if (el2 > 8000) { spin(true, 'Yendo a ' + clock(PL.w2jump || 0) + '… el proveedor está tardando (' + Math.round(el2 / 1000) + ' s)'); }
+        return;
+      }
       if (esWebOS2 && V.networkState === 3 && !PL.w2last && el2 > 800) { if (w2Next('sin fuente (networkState 3)')) { return; } }
       if (esWebOS2 && V.readyState === 0 && !PL.w2last) {
         var fu = PL.w2final || PL.w2url || '';
@@ -299,12 +381,23 @@
     if (PL.seeking) {
       if (Math.abs(c - PL.seekGoal) < 30 && c !== PL.seekC0 && !V.paused) { PL.seeking = false; spin(false); }
       else if (t - PL.seekAt > 2000) { spin(true, 'Buscando el punto…'); }
-      if (t - PL.seekAt > 25000) { PL.seeking = false; reopen('salto trabado'); }
+      if (t - PL.seekAt > 25000) {
+        PL.seeking = false;
+        if (esWebOS2 && !PL.live) { w2SeekFail(PL.seekGoal, PL.w2pre0 || 0); return; }
+        reopen('salto trabado');
+      }
       return;
     }
     if (!V.paused && !PL.userPause) {
       if (c !== PL.lastC) { PL.lastC = c; PL.lastAt = t; if (PL.stalls && t - PL.okAt > 120000) { PL.stalls = 0; } }
       else if (t - PL.lastAt > (PL.live ? 15000 : 25000)) { reopen('sin avance'); return; }
+    }
+    /* webOS 2: la TV volvió sola a 0:00 (pasa unos segundos después de adelantar en archivos sin índice) */
+    if (esWebOS2 && !PL.live) {
+      if (c > 5) { PL.w2good = c; }
+      else if (c < 3 && PL.w2good > 30 && !(PL.seekGoal != null && PL.seekGoal < 10 && t - (PL.seekAt || 0) < 15000)) {
+        var g0 = PL.w2good, rec = PL.seekGoal > 10 && t - (PL.seekAt || 0) < 120000; PL.w2good = 0; w2SeekFail(rec ? PL.seekGoal : g0, rec ? (PL.w2pre0 || g0) : g0); return;
+      }
     }
     if (!PL.live && t - (PL.savedAt || 0) > 15000) { PL.savedAt = t; plSave(); }
   }
@@ -322,12 +415,27 @@
     /* recién ahora se pregunta a la TV por idiomas y subtítulos */
     var seq = PL.seq;
     setTimeout(function () { if (PL && PL.seq === seq && PL.started) { tracksAsk(); } }, 2500);
+    /* webOS 2: se abrió en un punto (salto en 4K). Si la TV no respetó el inicio pedido y empezó en 0:00,
+       se avisa, se bloquean los saltos y se conserva el punto guardado. */
+    /* webOS 2: se abrió en un punto de la forma normal (continuar, reconectar) y la TV empezó en 0:00 */
+    if (esWebOS2 && !PL.live && !(PL.w2att && PL.w2att.typed === 'start') && PL.seekTo > 30 && (V.currentTime || 0) < PL.seekTo - 60) {
+      w2SeekFail(PL.seekTo, PL.seekTo); return;
+    }
+    if (esWebOS2 && PL.w2att && PL.w2att.typed === 'start') {
+      var cj = V.currentTime || 0;
+      if (PL.w2jump > 60 && cj < PL.w2jump - 60) { w2GiveUp(PL.w2jumpFrom || 0); }
+      else { PL.w2back = false; store.set(w2Key(), 'jump'); PL.w2good = cj; }
+      /* el idioma que eligió el usuario se mantiene después del salto (sin el pequeño salto de setAudio, que en 4K reinicia) */
+      if (PL.aSel > 0 && PL.aMode === 'tv') {
+        setTimeout(function () { if (PL && PL.seq === seq && PL.mid && typeof PalmServiceBridge !== 'undefined') { luna('luna://com.webos.media/selectTrack', { type: 'audio', index: PL.aSel, mediaId: PL.mid }); } }, 3500);
+      }
+    }
   }
   /* webOS 2: «Abrir en Reproductor de la TV». Se guarda el punto, se pausa y se libera el <video> de la app
      y se abre el reproductor del sistema de LG (permite adelantar en 4K y cambiar o apagar sus subtítulos). */
   function w2OpenSystem() {
     if (!PL || PL.live) { return; }
-    var url = PL.w2final || PL.w2url || PL.urls[PL.ui], title = String(PL.it && PL.it.name || 'YarcoTV'), at = V ? V.currentTime || 0 : 0, big = w2Is4K();
+    var url = PL.w2final || PL.w2url || PL.urls[PL.ui], title = String(PL.it && PL.it.name || 'YarcoTV'), at = V ? V.currentTime || 0 : 0;
     plSave();
     destruirReproductor();
     spin(true, 'Abriendo el reproductor de la TV…');
@@ -335,8 +443,7 @@
       if (!PL) { return; }
       if (ok) { spin(false); plExit(); return; }
       toast('No se pudo abrir el reproductor de la TV.', 5000);
-      /* en 4K volver a abrir en el punto reiniciaría a 0:00: se vuelve a la ficha con el punto guardado */
-      if (big) { spin(false); plExit(); } else { plOpen(PL.ui, at); }
+      plOpen(PL.ui, at);
     };
     try {
       if (WEBOS && WEBOS.service && WEBOS.service.request && typeof PalmServiceBridge !== 'undefined') {
@@ -480,10 +587,14 @@
     }
     barPaint();
   }
-  function curT() { return PL.acc ? Math.max(0, Math.min((V && V.duration) || 1e9, PL.accBase + PL.acc)) : (V ? V.currentTime || 0 : 0); }
+  function curT() { if (w2Going()) { return PL.w2jump || 0; } return PL.acc ? Math.max(0, Math.min((V && V.duration) || 1e9, PL.accBase + PL.acc)) : (V ? V.currentTime || 0 : 0); }
+  /* webOS 2: abriendo en un minuto (continuar o adelantar): la barra muestra ese minuto, no 0:00 */
+  function w2Going() { return !!(esWebOS2 && PL && !PL.started && PL.w2att && PL.w2att.typed === 'start'); }
   function barPaint() {
     if (!PL || PL.live || !V) { return; }
-    var d = V.duration && isFinite(V.duration) ? V.duration : 0, c = curT(), p = d ? Math.min(100, c * 100 / d) : 0;
+    var d = V.duration && isFinite(V.duration) ? V.duration : 0;
+    if (esWebOS2 && d) { PL.w2dur = d; } else if (esWebOS2 && !d && PL.w2dur) { d = PL.w2dur; }
+    var c = curT(), p = d ? Math.min(100, c * 100 / d) : 0;
     $('barF').style.width = p + '%'; $('barK').style.left = p + '%';
     var b = 0; try { if (V.buffered && V.buffered.length) { b = V.buffered.end(V.buffered.length - 1); } } catch (e) {}
     $('barB').style.width = (d ? Math.min(100, b * 100 / d) : 0) + '%';
@@ -505,7 +616,6 @@
   /* saltos: se acumulan los toques y se aplica uno solo al soltar */
   function seekStep(dir) {
     if (!V || !PL.started) { return; }
-    if (w2Is4K()) { PL.acc = 0; hudShow(true); barPaint(); w2Msg4K(); return; }   /* webOS 2, 4K: cambiar currentTime reinicia a 0:00 */
     var t = now();
     PL.accN = t - PL.lastKeyAt < 600 ? PL.accN + 1 : 0; PL.lastKeyAt = t;
     var step = PL.accN > 12 ? 60 : PL.accN > 5 ? 30 : 10;
@@ -524,26 +634,22 @@
     if (!sk || !sk.length || !b || !isFinite(b) || b <= a + 5) { return null; }
     return { a: a, b: b };
   }
-  /* webOS 2: película 4K. La TV informa 3840 de ancho; además muchas listas llaman «4K» a archivos muy pesados
-     que la TV entrega como 1920: también se toman por 4K si el nombre lo dice. */
-  function w2Is4K() {
-    if (!esWebOS2 || !PL || PL.live || !V) { return false; }
-    return V.videoWidth >= 3840 || /(^|[^a-z0-9])(4k|uhd|2160p?)([^a-z0-9]|$)/i.test(String(PL.it && PL.it.name || ''));
-  }
-  function w2Msg4K() { toast("Película 4K: usa 'Abrir en Reproductor de la TV' en el menú para adelantar sin que se reinicie", 6000); }
   function w2NoSeekMsg() {
     var big = V && (V.videoWidth > 1920 || V.videoHeight > 1088);
     toast(big ? 'Este video 4K no permite adelantar en webOS 2.0' : 'Este video no permite adelantar en webOS 2.0', 4000);
   }
   function seekTo(s, tries) {
     if (!V || !PL.started) { return; }
-    if (w2Is4K() && s > 1) { PL.acc = 0; barPaint(); w2Msg4K(); return; }   /* webOS 2, 4K: no se toca currentTime */
     if (esWebOS2) {
       /* webOS 2: solo dentro del tramo que la TV dice que se puede saltar; si no hay tramo (0 / Infinity)
          o el video ya volvió a 0:00 al adelantar, no se salta: así no se pierde el punto de la película */
+      if (w2Mode() === 'bad' || PL.w2noSeek) { PL.acc = 0; barPaint(); w2NoSeekMsg(); return; }
+      PL.w2pre0 = V.currentTime || 0; PL.w2userBack = true;
+      if (w2Big() && !PL.w2noSeek) { var dJ = V.duration && isFinite(V.duration) ? V.duration : 0; w2Jump(dJ ? Math.max(0, Math.min(s, dJ - 5)) : Math.max(0, s)); return; }
       var R = PL.w2noSeek ? null : w2Seekable();
       if (!R) { if (V.readyState < 2 && (tries || 0) < 12) { var v1 = V; setTimeout(function () { if (V === v1) { seekTo(s, (tries || 0) + 1); } }, 250); return; } PL.acc = 0; barPaint(); w2NoSeekMsg(); return; }
       s = Math.max(R.a, Math.min(s, R.b - 5));
+      if (w2Big()) { w2Jump(s); return; }
     }
     var d = V.duration && isFinite(V.duration) ? V.duration : 0;
     if (d) { s = Math.min(s, Math.max(0, d - 5)); }   /* nunca al final exacto: evita un 'ended' falso */
@@ -799,12 +905,16 @@
     o.push({ t: 'AUDIO', hd: true });
     if (!aList.length) { o.push({ t: esWebOS2 && !PL.live && AL === undefined && !PL.probeTried ? 'Audio (leyendo el idioma…)' : 'Audio original', sel: true }); }
     if (esWebOS2 && !PL.live && PL.probeTried && AL === undefined) { aNote = 'No se pudo leer el archivo para saber sus idiomas.'; }
-    for (i = 0; i < aList.length; i++) { (function (i) { o.push({ fk: 'a' + i, t: aList[i], sel: (PL.aSel || 0) === i && !PL.altOn, ok: function () { setAudio(i, aList[i], aMode); } }); }(i)); }
+    for (i = 0; i < aList.length; i++) { (function (i) { o.push({ fk: 'a' + i, t: aList[i], sel: (PL.aSel || 0) === i && !PL.altOn, ok: function () { PL.aMode = aMode; setAudio(i, aList[i], aMode); } }); }(i)); }
     /* otro idioma que la lista da como otro enlace: se cambia guardando el minuto */
     var alts = PL.it.alts || [];
     for (i = 0; i < alts.length; i++) { (function (a) { o.push({ t: a.name + ' (otro enlace)', sel: PL.altOn === a.url, ok: function () { cambiarFuente(a.url); } }); }(alts[i])); }
     o.push({ t: 'SUBTÍTULOS', hd: true });
     o.push({ fk: 'off', t: esWebOS2 ? 'Desactivado' : 'Desactivados', sel: PL.sSel == null, ok: function () { setSub(null); } });
+    if (esWebOS2 && !PL.live) {
+      var mk = w2MaskOn();
+      o.push({ fk: 'mask', t: 'Tapar subtítulos de la TV: ' + (mk ? 'Sí' : 'No'), ok: function () { store.set('v4_w2mask', !mk); w2Mask(); toast(!mk ? 'Se tapa la parte de abajo, donde la TV dibuja sus subtítulos.' : 'Ya no se tapa la parte de abajo.'); tracksRefresh(); } });
+    }
     /* subtítulos: los que conoce el navegador; si no, los que informa la TV; si la TV no dice
        nada, los que se leyeron del archivo en la ficha (Español, Inglés…); y si tampoco se
        pudieron leer, opciones numeradas que igual se le piden a la TV */
@@ -839,7 +949,7 @@
     }
     var note = guess ? 'La TV no dio los nombres de los idiomas: prueba los números.' : (PL.started ? '' : 'Espera a que empiece el video.');
     if (aNote) { note = (note ? note + ' ' : '') + aNote; }
-    if (esWebOS2 && !PL.live) { note = (note ? note + ' ' : '') + 'Si ves subtítulos que no elegiste, apágalos con el botón SUBTITLE o en Ajustes de la TV > Accesibilidad.'; }
+    if (esWebOS2 && !PL.live) { note = (note ? note + ' ' : '') + 'En webOS 2.0 la TV dibuja sola la primera pista de subtítulos del MKV: «Tapar subtítulos de la TV» la cubre con negro. Si aún los ves, apágalos con el botón SUBTITLE o en Ajustes de la TV > Accesibilidad.'; }
     if (PL.probing) { note = (note ? note + ' ' : '') + 'Leyendo los subtítulos del archivo…'; }
     if (mkvOnly) { note = (note ? note + ' ' : '') + 'Los subtítulos marcados «imagen» (PGS/VobSub) no se pueden dibujar; los de texto sí.'; }
     var f = null;
@@ -886,6 +996,7 @@
     if (i == null) {
       SUBS.emb = null; SUBS.cues = []; SUBS.last = null; subShow('');
       if (esWebOS2 && sb) { sb.style.display = 'none'; }
+      w2Mask();
       toast(esWebOS2 ? 'Si aún ves subtítulos en pantalla, apágalos con el botón SUBTITLE o en Ajustes de la TV > Accesibilidad' : 'Subtítulos desactivados', esWebOS2 ? 4000 : 0);
       return;
     }

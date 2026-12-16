@@ -1,5 +1,5 @@
 {
   "version": "1.0.0",
-  "latest": "4.2.2",
-  "notas": "webOS 2.0: en películas 4K ya no se adelanta dentro de la app (evita que vuelvan a 0:00) y aparece «Abrir en Reproductor de la TV» para adelantar con el reproductor de LG; al elegir «Desactivado» se avisa cómo apagar los subtítulos que dibuja la TV."
+  "latest": "4.2.3",
+  "notas": "webOS 2.0: las películas 4K ahora continúan y adelantan abriendo el video directo en el minuto pedido (sin volver a 0:00). En los MKV se tapan los subtítulos que la TV dibuja sola (opción «Tapar subtítulos de la TV»)."
 }

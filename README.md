@@ -2,7 +2,7 @@
 
 App para televisores LG con webOS (webOS 2 y 3, modelos 2015–2016, y más nuevos) que reproduce tu propia lista IPTV (cuenta Xtream): TV en vivo, películas y series, con un diseño al estilo de las apps de streaming.
 
-Versión actual: **4.2.2** (instalador `instalador/YarcoTV_4.2.2.ipk`)
+Versión actual: **4.2.3** (instalador `instalador/YarcoTV_4.2.3.ipk`)
 
 ## Cómo reproduce
 
@@ -22,7 +22,7 @@ Desde la 4.0 la app se hizo de nuevo y reproduce igual que las apps IPTV comunes
 - `appinfo.json` declara `requiredPermissions: ["media.operation", "media.query"]` para las llamadas a `com.webos.media` (en webOS 2 y 3 no hacen falta; en los más nuevos sí). Esas llamadas van dentro de `try/catch` y, si la TV las rechaza, el menú de idiomas sigue funcionando con lo que sepa.
 - En PC, si la página trae `hls.js`, se usa solo como respaldo para HLS; en la TV nunca.
 
-## webOS 2.0 (4.2.1 y 4.2.2)
+## webOS 2.0 (4.2.1 a 4.2.3)
 
 Solo en webOS 2.0 (Chrome 38); webOS 3.0 y más nuevos no cambian.
 
@@ -33,6 +33,8 @@ Solo en webOS 2.0 (Chrome 38); webOS 3.0 y más nuevos no cambian.
 - **4.2.2 – películas 4K:** se toman por 4K si la TV informa `videoWidth >= 3840` o si el nombre dice 4K/UHD/2160 (muchas listas llaman «4K» a archivos de 7–10 GB que la TV entrega como 1920). En 4K no se toca `currentTime`: las flechas y la barra muestran «Película 4K: usa 'Abrir en Reproductor de la TV' en el menú para adelantar sin que se reinicie». «Desde el inicio» sigue funcionando. Si al continuar la TV empieza en 0:00, no se pisa el punto guardado.
 - **4.2.2 – «Abrir en Reproductor de la TV»** (botón del reproductor en webOS 2.0): guarda el punto, pausa y libera el `<video>` y lanza `com.webos.app.photovideo` con `{target, title}` por `luna://com.webos.applicationManager` `launch`. Si falla, avisa (en 4K vuelve a la ficha; si no, retoma la película donde estaba).
 - **4.2.2 – «Desactivado»:** además de ocultar la capa de la app, aviso de 4 s: «Si aún ves subtítulos en pantalla, apágalos con el botón SUBTITLE o en Ajustes de la TV > Accesibilidad» (el chip de webOS 2.0 dibuja la primera pista del MKV por su cuenta).
+- **4.2.3 – películas 4K (reemplaza el bloqueo de la 4.2.2):** ya no se bloquea ni se avisa. En 4K (nombre 4K/UHD/2160 o `videoWidth >= 3840`) «Continuar» y adelantar no tocan `currentTime`: la app vuelve a abrir el video en el minuto pedido con `mediaOption` `option.transmission.playTime.start` (ms), como documenta LG. Mientras carga, la barra muestra ese minuto («Yendo a mm:ss…»). Si la TV no respeta ese inicio, avisa una vez, conserva el punto guardado y no vuelve a intentarlo con esa película.
+- **4.2.3 – subtítulos que dibuja la TV:** en los MKV la app tapa con negro la franja de abajo (13 % o la banda negra de la película), donde el chip dibuja la primera pista. «Tapar subtítulos de la TV: Sí/No» en «Audio y subtítulos». Los subtítulos elegidos en la app se ven encima. Se mantienen el aviso de 4 s de «Desactivado» y «Abrir en Reproductor de la TV».
 
 ## Qué trae
 
@@ -47,7 +49,7 @@ Solo en webOS 2.0 (Chrome 38); webOS 3.0 y más nuevos no cambian.
 
 ## Instalar
 
-1. Descarga `instalador/YarcoTV_4.2.2.ipk` e instálalo en modo desarrollador (webOS Dev Manager o `ares-install`).
+1. Descarga `instalador/YarcoTV_4.2.3.ipk` e instálalo en modo desarrollador (webOS Dev Manager o `ares-install`).
 2. Si ya tienes una versión 3.x, la app ofrece la 4.0 sola al abrirla («Instalar ahora»).
 
 La app no trae ninguna cuenta ni lista: cada usuario usa la suya.
