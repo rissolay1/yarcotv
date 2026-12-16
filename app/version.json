@@ -1,5 +1,5 @@
 {
   "version": "1.0.0",
-  "latest": "3.0.4",
-  "notas": "Arreglos: ya no sale el aviso de error cuando el video sí está saliendo (la app ahora mira si el video avanza de verdad y espera al proveedor sin límite de 60 s). Vuelven los idiomas y subtítulos en webOS 3 en adelante. Los canales que no responden pasan solos a otro formato."
+  "latest": "3.0.5",
+  "notas": "Sin aviso de error cuando el video sí está saliendo, sin límite de 60 s para películas y series, vuelven los idiomas y subtítulos, y si el video queda en pausa al cargar (por ejemplo al abrir «Audio y subtítulos» mientras carga) arranca solo."
 }

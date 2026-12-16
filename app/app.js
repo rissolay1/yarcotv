@@ -3,7 +3,7 @@
    El servicio de la TV (proxy y modo fluido con FFmpeg) se usa tal cual, sin cambios. */
 (function () {
   'use strict';
-  var VERSION = '3.0.4';
+  var VERSION = '3.0.5';
   var UPD_BASE = 'https://raw.githubusercontent.com/rissolay1/yarcotv/main/app/';
   var OLD_VER = '1.1.12', OLD_BASE = 'https://raw.githubusercontent.com/rissolay1/rissotv/7adda30/yarco/app/';
   var K = { L: 37, U: 38, R: 39, D: 40, OK: 13, BACK: 461, ESC: 27, BS: 8, PLAY: 415, PAUSE: 19, PP: 10252, STOP: 413, FF: 417, RW: 412,
@@ -1952,6 +1952,8 @@
       /* algunos proveedores tardan hasta ~35 s en empezar a enviar (medido en la lista 1): se les da ese tiempo,
          porque rendirse antes y probar otro camino vuelve a empezar la espera desde cero */
       var o = P.opening, el = t - o.at, c0 = V.currentTime || 0;
+      /* si quedo en pausa sin que el usuario la pidiera (la TV no arranco sola al llegar los datos), se le da play */
+      if (V.paused && !P.userPause && V.readyState >= 2 && el > 1500) { vPlay(); }
       /* si el video ya avanza (aunque la TV no avise con eventos), esta reproduciendo */
       if (!V.paused && !V.seeking && V.readyState >= 2 && c0 > 0) {
         if (o.c0 == null) { o.c0 = c0; } else if (c0 > o.c0 + 0.5 && (!P.seekTo || Math.abs(c0 - P.seekTo) < 60)) { opened(); P.wdT = setTimeout(function () { wd(seq); }, 1000); return; }

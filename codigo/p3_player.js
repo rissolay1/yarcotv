@@ -317,6 +317,8 @@
       /* algunos proveedores tardan hasta ~35 s en empezar a enviar (medido en la lista 1): se les da ese tiempo,
          porque rendirse antes y probar otro camino vuelve a empezar la espera desde cero */
       var o = P.opening, el = t - o.at, c0 = V.currentTime || 0;
+      /* si quedo en pausa sin que el usuario la pidiera (la TV no arranco sola al llegar los datos), se le da play */
+      if (V.paused && !P.userPause && V.readyState >= 2 && el > 1500) { vPlay(); }
       /* si el video ya avanza (aunque la TV no avise con eventos), esta reproduciendo */
       if (!V.paused && !V.seeking && V.readyState >= 2 && c0 > 0) {
         if (o.c0 == null) { o.c0 = c0; } else if (c0 > o.c0 + 0.5 && (!P.seekTo || Math.abs(c0 - P.seekTo) < 60)) { opened(); P.wdT = setTimeout(function () { wd(seq); }, 1000); return; }
