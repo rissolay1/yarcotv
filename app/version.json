@@ -1,5 +1,5 @@
 {
   "version": "1.0.0",
-  "latest": "4.1.8",
-  "notas": "Modo ligero para TVs con Chrome 38 / webOS 2: arranque con colchón, saltos que ya no pasan al siguiente capítulo, destrabe automático, catálogo sin animaciones, y para listas difíciles: sigue redirecciones, prueba http si https falla, prueba .m3u8 si .ts falla y muestra el código de error."
+  "latest": "4.1.9",
+  "notas": "webOS 2 (Chrome 38): el video se abre con el reproductor de LG (mediaOption) y, si no, sin tipo; si https no responde en 4 s pasa a http; el cartel de error muestra protocolo, formato, estados del video, respuesta HTTP e intentos."
 }

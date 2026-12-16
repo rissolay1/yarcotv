@@ -7,7 +7,7 @@
    el video carga; los idiomas se piden cuando el video ya avanza. */
 (function () {
   'use strict';
-  var VERSION = '4.1.8';
+  var VERSION = '4.1.9';
   /* versión de fábrica: a la que se puede volver desde Ajustes si una actualización futura falla */
   var FAB_VER = '4.1.2';
   var FAB_URL = window.RT_FABURL || 'https://raw.githubusercontent.com/rissolay1/yarcotv/fabrica-' + FAB_VER + '/app/';
@@ -1694,8 +1694,19 @@
   }
   /* pone el enlace con <source type="...">. Si el navegador dice que no conoce ese tipo
      (canPlayType vacío), se deja sin "type": así nunca se salta el video por la etiqueta. */
-  function vidSource(v, url) {
+  /* mode (solo webOS 2): 'opt' = type con mediaOption para el reproductor de LG; 'none' = sin type */
+  var MOPT = ';mediaOption=' + encodeURIComponent('{"htmlMediaOption":{"useMediaPlayer":true}}');
+  function vidSource(v, url, mode) {
     var type = mimeOf(url), can = '';
+    if (mode) {
+      var src0 = document.createElement('source');
+      src0.setAttribute('src', url);
+      if (mode === 'opt') { src0.setAttribute('type', (type || (/\/live\//i.test(url) ? MIMES.ts : MIMES.mp4)) + MOPT); }
+      src0.addEventListener('error', function () { if (V === v) { onVid('error'); } }, false);
+      v.appendChild(src0);
+      try { v.load(); } catch (e0) {}
+      return;
+    }
     try { can = type ? v.canPlayType(type) : ''; } catch (e) {}
     /* solo en PC: si no hay HLS nativo y la página trae hls.js, se usa como respaldo */
     if (!IS_TV && type === MIMES.m3u8 && !can && window.Hls && window.Hls.isSupported && window.Hls.isSupported()) {
@@ -1763,8 +1774,10 @@
   /* abrir la dirección n (en vivo: 0 = formato preferido, 1 = el otro) */
   function plOpen(n, at, alt) {
     var seq = ++PL.seq;
-    if (!alt) { PL.w2tried = {}; PL.w2orig = PL.urls[n]; PL.w2slow = false; PL.w2code = 0; }   /* intentos alternativos (solo webOS 2) */
-    PL.w2url = alt || PL.urls[n]; PL.w2tried[PL.w2url] = true;
+    /* webOS 2: cada intento es una dirección + con o sin type/mediaOption */
+    if (!alt) { PL.w2tried = {}; PL.w2orig = PL.urls[n]; PL.w2code = 0; PL.w2log = []; PL.w2st = null; PL.w2sts = {}; PL.w2httpsDead = false; alt = { u: PL.urls[n], typed: true }; }
+    PL.w2last = false; PL.openAt0 = now();
+    PL.w2att = alt; PL.w2url = alt.u; PL.w2tried[alt.u + '|' + (alt.typed ? 1 : 0)] = true;
     PL.ui = n; PL.started = false; PL.seekTo = at || 0; PL.seekDone = !at; PL.openAt = now(); PL.c0 = -1; PL.gotMeta = false;
     PL.stalls = PL.stalls || 0; PL.tasked = false; PL.userPause = false; PL.metaRead = false; PL.html = { audio: [], subs: [] };
     cls($('plMsg'), 'on', false); spin(true, PL.live ? 'Abriendo el canal…' : 'Cargando…');
@@ -1773,10 +1786,12 @@
       if (!PL || PL.seq !== seq || V !== v) { return; }
       if (!esWebOS2) { vidSource(v, PL.urls[n]); vPlay(); return; }
       /* webOS 2: primero se sigue la redirección del balanceador y al <video> se le da la dirección final */
+      PL.w2final = PL.w2url;
       w2Resolve(PL.w2url, function (u) {
         if (!PL || PL.seq !== seq || V !== v) { return; }
-        PL.w2final = u; PL.w2tried[u] = true;
-        vidSource(v, u); w2Prebuffer(seq, v);
+        PL.w2final = u; PL.w2tried[u + '|' + (alt.typed ? 1 : 0)] = true;
+        PL.openAt = now();   /* el tiempo de espera del video cuenta desde aquí */
+        vidSource(v, u, alt.typed ? 'opt' : 'none'); w2Prebuffer(seq, v);
       });
     }, 120);
     clearInterval(PL.wd);
@@ -1787,32 +1802,57 @@
   function w2Resolve(url, cb) {
     var x = new XMLHttpRequest(), done = false;
     function end(u) { if (done) { return; } done = true; clearTimeout(tm); try { x.abort(); } catch (e) {} cb(u && /^https?:\/\//i.test(u) ? u : url); }
-    var tm = setTimeout(function () { end(url); }, 3500);
+    var tm = setTimeout(function () { if (PL) { PL.w2st = -1; PL.w2sts[/^https/i.test(url) ? 'https' : 'http'] = -1; } end(url); }, 3500);   /* -1: el servidor no respondió */
     try {
       x.open('GET', url, true);
       x.setRequestHeader('Range', 'bytes=0-1');
       x.onreadystatechange = function () {   /* basta con las cabeceras */
-        if (x.readyState >= 2) { if (PL) { PL.w2st = x.status || 0; } end(x.responseURL || url); }
+        if (done) { return; }   /* al cortar la petición llega un estado 0 que no cuenta */
+        if (x.readyState >= 2) { if (PL) { PL.w2st = x.status || 0; PL.w2sts[/^https/i.test(url) ? 'https' : 'http'] = PL.w2st; PL.w2redir = !!(x.responseURL && x.responseURL !== url); } end(x.responseURL || url); }
       };
       x.send(null);
     } catch (e) { end(url); }
   }
   /* la siguiente dirección a probar si el <video> falla */
-  function w2Alt() {
-    var cands = [], u = PL.w2final || PL.w2url || '', o = PL.w2orig || '', i;
-    if (/^https:\/\//i.test(u)) { cands.push(u.replace(/^https:/i, 'http:')); }
-    if (/^https:\/\//i.test(o)) { cands.push(o.replace(/^https:/i, 'http:')); }
-    if (PL.live) {
+  function w2Alt(skipSame) {
+    var A = [], u = PL.w2final || PL.w2url || '', o = PL.w2orig || '', i, cur = PL.w2att || { u: u, typed: true };
+    function add(x) { if (x) { A.push({ u: x, typed: true }); A.push({ u: x, typed: false }); } }
+    if (!skipSame && cur.typed) { A.push({ u: u, typed: false }); }   /* 1) la misma dirección sin type */
+    if (/^https:\/\//i.test(u)) { add(u.replace(/^https:/i, 'http:')); }   /* 2) http en vez de https */
+    if (/^https:\/\//i.test(o)) { add(o.replace(/^https:/i, 'http:')); }
+    if (PL.live) {   /* 3) canales: .ts → .m3u8, o .m3u8 en rutas /live/ sin extensión */
       var bases = [o, u];
       for (i = 0; i < bases.length; i++) {
         var b = bases[i].replace(/^https:/i, 'http:');
-        if (/\.ts(\?|$)/i.test(b)) { cands.push(b.replace(/\.ts(\?|$)/i, '.m3u8$1')); }
-        else if (/\/live\//i.test(b) && !/\.[a-z0-9]{2,4}(\?|$)/i.test(b)) { cands.push(b.replace(/(\?|$)/, '.m3u8$1')); }
+        if (/\.ts(\?|$)/i.test(b)) { add(b.replace(/\.ts(\?|$)/i, '.m3u8$1')); }
+        else if (/\/live\//i.test(b) && !/\.[a-z0-9]{2,4}(\?|$)/i.test(b)) { add(b.replace(/(\?|$)/, '.m3u8$1')); }
       }
     }
-    if (u !== o) { cands.push(o); }   /* la dirección sin resolver */
-    for (i = 0; i < cands.length; i++) { if (cands[i] && !PL.w2tried[cands[i]]) { return cands[i]; } }
-    return '';
+    if (u !== o) { add(o); }   /* 4) la dirección sin resolver */
+    for (i = 0; i < A.length; i++) {
+      if (PL.w2httpsDead && /^https:/i.test(A[i].u)) { continue; }   /* https ya se colgó una vez: no se insiste */
+      if (!PL.w2tried[A[i].u + '|' + (A[i].typed ? 1 : 0)]) { return A[i]; }
+    }
+    return null;
+  }
+  /* anota cómo terminó el intento actual y pasa al siguiente; devuelve false si no quedan */
+  function w2Next(why, skipSame) {
+    var a = PL.w2att || {}, nx;
+    PL.w2log.push((/^https/i.test(PL.w2final || a.u || '') ? 'https' : 'http') + (a.typed ? '+type' : '') + ' ✗ ' + why);
+    nx = w2Alt(skipSame);
+    if (!nx) { PL.w2last = true; return false; }   /* era el último intento: se deja seguir hasta el límite normal */
+    spin(true, 'Probando otra forma de abrir el video… (' + (PL.w2log.length + 1) + ')');
+    plOpen(PL.ui, PL.seekTo, nx);
+    return true;
+  }
+  /* diagnóstico para el cartel: protocolo, formato, estados del <video>, respuesta HTTP e intentos */
+  function w2Info() {
+    var u = PL.w2final || PL.w2url || '', m = /\.([a-z0-9]{2,4})(\?|#|$)/i.exec(u.split('?')[0] + '?'), rs = V ? V.readyState : '-', ns = V ? V.networkState : '-';
+    function hd(st) { return st == null ? 'sin consultar' : st === -1 ? 'sin respuesta' : st === 0 ? 'error de red (posible SSL o bloqueo)' : String(st) + (st === 403 ? ' (el servidor bloquea la TV)' : st === 404 ? ' (no existe)' : ''); }
+    var S = PL.w2sts || {}, hs = S.http != null && S.https != null ? 'http → ' + hd(S.http) + ', https → ' + hd(S.https) : S.http != null ? hd(S.http) : hd(S.https != null ? S.https : PL.w2st);
+    return 'Diagnóstico: ' + (/^https/i.test(u) ? 'https' : 'http') + ', formato ' + (m ? '.' + m[1].toLowerCase() : 'sin extensión') +
+      ', readyState ' + rs + ', networkState ' + ns + ', HTTP ' + hs + (PL.w2redir ? ' (con redirección)' : '') +
+      (PL.w2code ? ', código del video ' + PL.w2code : '') + (PL.w2log && PL.w2log.length ? '. Intentos: ' + PL.w2log.join(' · ') : '') + '.';
   }
   function w2Diag(code) {
     if (!code && PL && PL.w2st === 0) { code = 2; }   /* la TV ni siquiera pudo conectarse */
@@ -1872,8 +1912,7 @@
       var code = V && V.error ? V.error.code : 0;
       if (!PL.started && esWebOS2) {
         PL.w2code = code || PL.w2code || 0;
-        var nx = w2Alt();
-        if (nx) { spin(true, 'Probando otra forma de abrir el video…'); plOpen(PL.ui, PL.seekTo, nx); return; }
+        if (w2Next(code ? 'error ' + code : 'error sin código')) { return; }
         openFailed(w2Diag(PL.w2code)); return;
       }
       if (!PL.started) { openFailed('la TV no pudo abrir el video (código ' + code + ')'); }
@@ -1892,7 +1931,12 @@
         else if (c > PL.c0 + 0.4) { started(); return; }
       }
       /* webOS 2: 20 s sin imagen con otra forma pendiente (https → http, .m3u8): se prueba esa */
-      if (esWebOS2 && el2 > 20000 && !PL.w2slow) { var nx2 = w2Alt(); if (nx2) { PL.w2slow = true; spin(true, 'Probando otra forma de abrir el video…'); plOpen(PL.ui, PL.seekTo, nx2); return; } }
+      if (esWebOS2 && V.readyState === 0 && !PL.w2last) {
+        var fu = PL.w2final || PL.w2url || '';
+        /* certificado que la TV no acepta: el <video> se cuelga sin error. 4 s desde que se abrió */
+        if (/^https:\/\//i.test(fu) && t - PL.openAt0 > 4000) { PL.w2httpsDead = true; if (w2Next('https sin respuesta en 4 s', true)) { return; } }
+        else if (el2 > 10000) { if (w2Next('sin respuesta en 10 s')) { return; } }
+      }
       if (el2 > 8000) { spin(true, (PL.live ? 'El canal' : 'El proveedor') + ' está tardando en responder… ' + Math.round(el2 / 1000) + ' s'); }
       var lim = PL.live ? 20000 : 75000;
       if (el2 > lim) { openFailed((esWebOS2 && PL.w2code ? w2Diag(PL.w2code) + '; ' : '') + (PL.gotMeta ? 'la TV recibió el video pero la imagen no empezó' : 'el proveedor no envió el video en ' + Math.round(el2 / 1000) + ' s')); }
@@ -1934,9 +1978,10 @@
   function openFailed(why) {
     if (!PL) { return; }
     clearInterval(PL.wd);
-    if (PL.live && PL.ui === 0 && PL.urls[1]) { plOpen(1, 0); spin(true, 'Probando el canal en otro formato…'); return; }
+    if (PL.live && PL.ui === 0 && PL.urls[1]) { var keep = PL.w2log; plOpen(1, 0); if (esWebOS2 && keep) { PL.w2log = keep.concat(['(otro formato)']); } spin(true, 'Probando el canal en otro formato…'); return; }
+    var diag = esWebOS2 && PL.w2log ? ' ' + w2Info() : '';   /* se lee antes de soltar el <video> */
     destruirReproductor(); spin(false);
-    msg(PL.live ? 'Este canal no abrió' : 'No se pudo reproducir', 'Motivo: ' + why + '. Puede ser que el proveedor esté lento o caído en este momento.',
+    msg(PL.live ? 'Este canal no abrió' : 'No se pudo reproducir', 'Motivo: ' + why + '.' + (diag || ' Puede ser que el proveedor esté lento o caído en este momento.'),
       [{ t: 'Reintentar', ok: function () { PL.stalls = 0; plOpen(PL.live ? 0 : 0, PL.resumeAt || PL.seekTo || 0); } }, { t: 'Volver', ok: plExit }]);
   }
   function reopen(why) {
