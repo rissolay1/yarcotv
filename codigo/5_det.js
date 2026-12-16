@@ -30,12 +30,13 @@
         $('detCast').innerHTML = (inf.cast ? 'Reparto: ' + esc(inf.cast) : '') + (inf.director ? '<br>Dirección: ' + esc(inf.director) : '');
         if (inf.back) { bg($('detBg'), inf.back); $('detBg').style.opacity = '1'; }
         if (inf.poster) { bg($('detPo'), inf.poster); }
-        if (inf.ext && mine.k === 'movie') { mine.ext = inf.ext; }
+        if (inf.ext && mine.k === 'movie') { mine.ext = inf.ext; subsProbe(mine, function () {}); }
         if (mine.k === 'series') {
           var last = seriesLast(mine);
           DET.sf = 0;
           if (last) { for (var s = 0; s < inf.seasons.length; s++) { if (inf.seasons[s].n === last.it.season) { DET.sf = s; } } }
           detSeasons(); detEpisodes(last ? last.it.id : null);
+          if (DET.eps && DET.eps[DET.ef]) { subsProbe(DET.eps[DET.ef], function () {}); }
           if (DET.auto) { DET.auto = false; detPlayMain(); return; }
         }
         detButtons(); detPaint();
@@ -63,14 +64,17 @@
         else if (k === KEY.U) { DET.zone = 'btns'; }
         else if (k === KEY.OK) { var m = DET.more[DET.mf]; if (m) { openDetail(m); } return; }
       } else if (DET.zone === 'eps') {
-        if (k === KEY.L && DET.ef > 0) { DET.ef--; }
-        else if (k === KEY.R && DET.ef < DET.epEls.length - 1) { DET.ef++; }
+        if (k === KEY.L && DET.ef > 0) { DET.ef--; detProbeLater(); }
+        else if (k === KEY.R && DET.ef < DET.epEls.length - 1) { DET.ef++; detProbeLater(); }
         else if (k === KEY.U) { DET.zone = hasS ? 'seas' : 'btns'; }
-        else if (k === KEY.OK) { var ep = DET.eps[DET.ef]; if (ep) { playVod(ep, DET.it, true); } return; }
+        else if (k === KEY.OK) { var ep = DET.eps[DET.ef]; if (ep) { withSubs(ep, function () { playVod(ep, DET.it, true); }); } return; }
       }
       detPaint();
     }
   };
+  /* al quedarse en un capítulo, se leen sus subtítulos (sin ningún video abierto) */
+  var DPT = 0;
+  function detProbeLater() { clearTimeout(DPT); var ep = DET.eps && DET.eps[DET.ef]; DPT = setTimeout(function () { if (SCR === DETS && ep) { subsProbe(ep, function () {}); } }, 1200); }
   function seriesLast(s) { var h = hist(); for (var i = 0; i < h.length; i++) { if (h[i].it.k === 'ep' && h[i].it.sid === s.id) { return h[i]; } } return null; }
   /* siguiente capítulo después de uno terminado */
   function nextEp(ep) {
@@ -90,8 +94,8 @@
       var last = seriesLast(it), ep = null;
       if (last) { ep = last.done ? nextEp(last.it) || last.it : findEp(inf, last.it.id) || last.it; }
       if (!ep) { ep = inf.seasons[0].eps[0]; }
-      playVod(ep, it, true);
-    } else { playVod(it, null, true); }
+      withSubs(ep, function () { playVod(ep, it, true); });
+    } else { withSubs(it, function () { playVod(it, null, true); }); }
   }
   function findEp(inf, id) { for (var s = 0; s < inf.seasons.length; s++) { for (var i = 0; i < inf.seasons[s].eps.length; i++) { if (inf.seasons[s].eps[i].id === id) { return inf.seasons[s].eps[i]; } } } return null; }
   function detButtons() {
@@ -117,7 +121,7 @@
       }(i));
     }
   }
-  function detSeasonPick() { DET.ef = 0; detEpisodes(null); }
+  function detSeasonPick() { DET.ef = 0; detEpisodes(null); detProbeLater(); }
   function detEpisodes(focusId) {
     var box = $('detEps'), inf = DET.inf, S = inf.seasons[DET.sf]; box.innerHTML = ''; DET.epEls = []; DET.eps = S ? S.eps : [];
     for (var i = 0; i < DET.eps.length; i++) {
@@ -127,7 +131,7 @@
         if (ep.img || DET.it.img) { bg(im, ep.img || inf.back || DET.it.img); }
         e.appendChild(im); e.appendChild(el('div', 'epT ell', esc(ep.name))); e.appendChild(el('div', 'epD', esc(ep.plot || (ep.dur ? String(ep.dur).replace(/^00:/, '') : ''))));
         cardProg(e, histPos(ep));
-        pointable(e, function () { DET.zone = 'eps'; DET.ef = i; detPaint(true); }, function () { playVod(ep, DET.it, true); });
+        pointable(e, function () { DET.zone = 'eps'; DET.ef = i; detPaint(true); }, function () { withSubs(ep, function () { playVod(ep, DET.it, true); }); });
         if (focusId && ep.id === focusId) { DET.ef = i; }
         box.appendChild(e); DET.epEls.push(e);
       }(i));

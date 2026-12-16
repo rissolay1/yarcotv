@@ -184,7 +184,7 @@
   function openItem(it) {
     if (!it) { return; }
     if (it.k === 'live') { playLive(it, null); return; }
-    if (it.k === 'ep') { playVod(it, null, true); return; }
+    if (it.k === 'ep') { withSubs(it, function () { playVod(it, null, true); }); return; }
     openDetail(it);
   }
   function playFromCard(it) {

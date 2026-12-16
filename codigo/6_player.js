@@ -331,7 +331,9 @@
   /* ---------- idiomas y subtítulos (los informa la TV, con el video ya en marcha) ---------- */
   var LANGS = { spa: 'Español', es: 'Español', esp: 'Español', lat: 'Español latino', 'es-419': 'Español latino', 'es-mx': 'Español latino', eng: 'Inglés', en: 'Inglés',
     por: 'Portugués', pt: 'Portugués', fre: 'Francés', fra: 'Francés', fr: 'Francés', ger: 'Alemán', deu: 'Alemán', de: 'Alemán', ita: 'Italiano', it: 'Italiano',
-    jpn: 'Japonés', ja: 'Japonés', kor: 'Coreano', ko: 'Coreano', chi: 'Chino', zho: 'Chino', rus: 'Ruso', ara: 'Árabe', und: '', '': '' };
+    jpn: 'Japonés', ja: 'Japonés', kor: 'Coreano', ko: 'Coreano', chi: 'Chino', zho: 'Chino', rus: 'Ruso', ara: 'Árabe',
+    'es-es': 'Español (España)', 'es-us': 'Español latino', 'pt-br': 'Portugués (Brasil)', 'en-us': 'Inglés', 'en-gb': 'Inglés',
+    cat: 'Catalán', pol: 'Polaco', tur: 'Turco', dut: 'Neerlandés', nld: 'Neerlandés', heb: 'Hebreo', hin: 'Hindi', tha: 'Tailandés', und: '', '': '' };
   function langName(l, i, kind) {
     var k = String(l || '').toLowerCase(), n = LANGS.hasOwnProperty(k) ? LANGS[k] : (l ? String(l).toUpperCase() : '');
     return n || (kind === 'a' ? 'Audio ' + (i + 1) : 'Subtítulo ' + (i + 1));
@@ -416,13 +418,28 @@
     for (i = 0; i < alts.length; i++) { (function (a) { o.push({ t: a.name + ' (otro enlace)', sel: PL.altOn === a.url, ok: function () { cambiarFuente(a.url); } }); }(alts[i])); }
     o.push({ t: 'SUBTÍTULOS', hd: true });
     o.push({ t: 'Desactivados', sel: PL.sSel == null, ok: function () { setSub(null); } });
-    var sList = [];
+    /* subtítulos: los que conoce el navegador; si no, los que informa la TV; si la TV no dice
+       nada, los que se leyeron del archivo en la ficha (Español, Inglés…); y si tampoco se
+       pudieron leer, opciones numeradas que igual se le piden a la TV */
+    var sList = [], probe = subsKnown(PL.it);
     for (i = 0; i < H.subs.length; i++) { sList.push({ n: H.subs[i].n, how: 'html', k: H.subs[i].i }); }
-    if (!H.subs.length) { for (i = 0; i < T.subs.length; i++) { sList.push({ n: T.subs[i], how: 'tv', k: i }); } }
-    if (!sList.length && guess) { sList.push({ n: 'Subtítulo 1', how: 'tv', k: 0 }); sList.push({ n: 'Subtítulo 2', how: 'tv', k: 1 }); }
+    if (!sList.length && T.subs.length) {
+      for (i = 0; i < T.subs.length; i++) { var nm = T.subs[i]; if (/^Subtítulo \d/.test(nm) && probe && probe[i]) { nm = subLabel(probe[i], i); } sList.push({ n: nm, how: 'tv', k: i }); }
+    }
+    if (!sList.length && probe && probe.length) { for (i = 0; i < probe.length; i++) { sList.push({ n: subLabel(probe[i], i), how: 'tv', k: i }); } }
+    if (!sList.length && typeof PalmServiceBridge !== 'undefined' && PL.mid && !PL.live) { for (i = 0; i < 3; i++) { sList.push({ n: 'Subtítulo ' + (i + 1), how: 'tv', k: i }); } }
     for (i = 0; i < SUBS.list.length; i++) { sList.push({ n: SUBS.list[i].n, how: 'ext', k: i }); }
     for (i = 0; i < sList.length; i++) { (function (x, i) { o.push({ t: x.n, sel: PL.sSel === i, ok: function () { setSub(i, x); } }); }(sList[i], i)); }
     pop('Audio y subtítulos', guess ? 'La TV no dio los nombres de los idiomas: prueba los números.' : (PL.started ? '' : 'Espera a que empiece el video.'), o);
+  }
+  /* nombre de un subtítulo leído del archivo: idioma + forzados / latino si el archivo lo indica */
+  function subLabel(p, i) {
+    var n = langName(p.lang, i, 's'), x = String(p.name || '');
+    if (/latin|lat\b|419|m[eé]x/i.test(x + ' ' + p.lang) && /^Español$/.test(n)) { n = 'Español latino'; }
+    if (/castell|spain|españa|\bes-es\b/i.test(x + ' ' + p.lang) && /^Español/.test(n)) { n = 'Español (España)'; }
+    if (p.forced || /forz|forced/i.test(x)) { n += ' (forzados)'; }
+    else if (/sdh|cc\b|sordos/i.test(x)) { n += ' (para sordos)'; }
+    return n;
   }
   /* cambio de idioma sin recargar el enlace ni perder lo cargado */
   function setAudio(i, name, mode) {
