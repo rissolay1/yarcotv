@@ -10,11 +10,22 @@
   var V = null, P = null, RET = null, lastClear = 0;
   function vEl() {
     if (V) { return V; }
-    V = document.createElement('video'); V.id = 'vid'; V.setAttribute('preload', 'auto');
-    document.body.insertBefore(V, document.body.firstChild);
+    var el = document.createElement('video'); el.id = 'vid';
+    /* webOS 1/2: un solo <video> para siempre (asi funciona ahi). webOS 3+ (Chrome): un <video> nuevo por video */
+    if (oldWebkit()) { el.setAttribute('preload', 'auto'); }
+    document.body.insertBefore(el, document.body.firstChild);
     var evs = ['loadedmetadata', 'durationchange', 'canplay', 'playing', 'timeupdate', 'waiting', 'error', 'ended', 'pause', 'play', 'progress', 'seeked'];
-    for (var i = 0; i < evs.length; i++) { (function (n) { V.addEventListener(n, function (e) { try { onV(n, e); } catch (er) { log('evento ' + n + ': ' + er); } }, false); }(evs[i])); }
+    for (var i = 0; i < evs.length; i++) { (function (n) { el.addEventListener(n, function (e) { if (el !== V) { return; } try { onV(n, e); } catch (er) { log('evento ' + n + ': ' + er); } }, false); }(evs[i])); }
+    V = el;
     return V;
+  }
+  /* webOS 3+: en vez de cambiarle el enlace al mismo <video> (LG: no se puede cambiar el origen una vez que empezo a cargar),
+     se borra el anterior y se crea uno nuevo, igual que en el diagnostico que si funciono en la TV webOS 3 */
+  function vFresh() {
+    var old = V; V = null;
+    if (old) { try { old.pause(); } catch (e) {} old.removeAttribute('src'); try { old.load(); } catch (e2) {} if (old.parentNode) { old.parentNode.removeChild(old); } }
+    lastClear = now();
+    return vEl();
   }
   function mine() { return P && P.url && (V.src === P.url || V.currentSrc === P.url); }
   function vClear() {
@@ -29,8 +40,8 @@
        si el nuevo se abre antes, suena pero se ve negro. Se libera el anterior y se espera un poco mas */
     var heavy = isLegacy() && P && !P.live && (V.videoWidth > 1920 || V.videoHeight > 1088 || P.heavy);
     if (heavy) { P.heavy = true; }
-    if (typeof WT !== 'undefined' && WT.mid) { var om = WT.mid; WT.mid = null; try { luna('luna://com.webos.media/unload', { mediaId: om }, function () {}); } catch (eu) {} }
-    vClear();
+    if (typeof WT !== 'undefined' && WT.mid) { var om = WT.mid; WT.mid = null; if (oldWebkit()) { try { luna('luna://com.webos.media/unload', { mediaId: om }, function () {}); } catch (eu) {} } }
+    if (oldWebkit()) { vClear(); } else { vFresh(); V.style.display = 'none'; }
     var wait = Math.max(0, (heavy ? 1500 : 250) - (now() - lastClear));
     setTimeout(function () {
       if (!P || P.seq !== seq) { return; }
@@ -98,8 +109,9 @@
     if (!oldWebkit()) { return BAD_NEW.test(c); }
     return isMkv(it) ? BAD_OLD_MKV.test(c) : BAD_OLD.test(c);
   }
+  function flOk() { return flAvail() && (oldWebkit() || PX.ver >= 8); }
   function firstMode(it, info) {
-    if (isLiveIt(it) || !flAvail()) { return 'normal'; }
+    if (isLiveIt(it) || !flOk()) { return 'normal'; }
     var g = LS.get('yv_mode', 'auto');
     if (g === 'fluido') { return 'fluido'; }
     if (g === 'normal') { return 'normal'; }
@@ -135,7 +147,7 @@
     savePos();
     clearTimeout(P.wdT); clearTimeout(P.uiT); clearTimeout(P.scrubT); clearTimeout(P.zapT); clearTimeout(P.nextT);
     P.seq++; P.dead = true;
-    if (WT.mid) { try { luna('luna://com.webos.media/unload', { mediaId: WT.mid }, function () {}); } catch (e) {} }
+    if (WT.mid && oldWebkit()) { try { luna('luna://com.webos.media/unload', { mediaId: WT.mid }, function () {}); } catch (e) {} }
     wtReset(); vClear(); cueReset();
   }
   function exitPlayer() {
@@ -298,7 +310,7 @@
       return;
     }
     /* un solo cambio de camino: reproductor de la TV <-> modo fluido */
-    if (P.mode === 'normal' && flAvail() && !P.tried.fluido) { P.tried.fluido = 1; P.mode = 'fluido'; openAt(t, 'otra'); return; }
+    if (P.mode === 'normal' && flOk() && !P.tried.fluido) { P.tried.fluido = 1; P.mode = 'fluido'; openAt(t, 'otra'); return; }
     if (P.mode === 'fluido' && !P.tried.direct) { P.tried.direct = 1; P.mode = 'normal'; P.route = 'direct'; openAt(t, 'otra'); return; }
     spin(false); vClear();
     msgShow('No se pudo reproducir', 'El video no empezó (' + why + '). Prueba de nuevo; si sigue igual, usa «Diagnóstico» y envía una foto del resultado.',
@@ -482,7 +494,7 @@
     b.push({ ic: IC.subs, l: 'Audio y subtítulos', a: openTracks });
     if (nextIt()) { b.push({ ic: IC.next, l: 'Siguiente episodio', a: playNext }); }
     if (P.it.t === 'episode' && P.list.length > 1) { b.push({ ic: IC.lines, l: 'Episodios', a: epSide }); }
-    if (flAvail()) { b.push({ id: 'fl', ic: IC.bolt, l: 'Modo fluido', a: toggleMode }); }
+    if (flOk()) { b.push({ id: 'fl', ic: IC.bolt, l: 'Modo fluido', a: toggleMode }); }
     b.push({ ic: IC.restart, l: 'Desde el inicio', a: function () { seekTo(0); } });
     P.btns = b;
     var box = $('plBtns'), h = '', i;
@@ -506,7 +518,7 @@
     e.querySelector('.ic').innerHTML = playing ? IC.pause : IC.play; e.querySelector('.bl').textContent = playing ? 'Pausa' : 'Reproducir';
   }
   function toggleMode() {
-    if (!flAvail()) { toast('El modo fluido no está disponible en esta TV'); return; }
+    if (!flOk()) { toast('El modo fluido necesita el instalador nuevo en esta TV'); return; }
     var t = ct();
     P.mode = P.mode === 'fluido' ? 'normal' : 'fluido'; P.tried = {};
     if (P.mode === 'normal') { P.route = 'direct'; P.tried.direct = 1; } else { P.tried.fluido = 1; }
@@ -768,6 +780,7 @@
   /* lista de audios y subtitulos que trae el video */
   function openTracks(refresh) {
     if (!P || P.live) { return; }
+    if (!oldWebkit()) { wtSubNow(); }
     var aItems = [], sItems = [{ l: 'Desactivados' }], aNote = '', sNote = '', i, aSel = 0;
     if (P.mode === 'fluido') {
       var fa = P.flInfo && P.flInfo.audios;
@@ -858,9 +871,16 @@
     WT.poll = setInterval(function () {
       if (!P || P.seq !== seq) { clearInterval(WT.poll); return; }
       var id = V && V.mediaId;
+      if (id && !oldWebkit()) { clearInterval(WT.poll); return; }
       if (id) { clearInterval(WT.poll); WT.mid = id; WT.br = luna('luna://com.webos.media/subscribe', { mediaId: id, subscribe: true }, function (r) { wtMsg(r, seq); }); }
-      else if (++n > 300) { clearInterval(WT.poll); }
+      else if (++n > 1200) { clearInterval(WT.poll); }
     }, 100);
+  }
+  /* webOS 3+: se consultan las pistas a la TV solo cuando el usuario abre el panel de audio y subtitulos */
+  function wtSubNow() {
+    if (WT.mid || !P || P.live || P.mode !== 'normal' || typeof PalmServiceBridge === 'undefined' || !V || !V.mediaId) { return; }
+    var seq = P.seq; WT.mid = V.mediaId;
+    WT.br = luna('luna://com.webos.media/subscribe', { mediaId: WT.mid, subscribe: true }, function (r) { wtMsg(r, seq); });
   }
   function wtAudioNow(seq) {
     var ai = WT.aPend; WT.aPend = -1;

@@ -1,5 +1,5 @@
 {
   "version": "1.0.0",
-  "latest": "3.0.1",
-  "notas": "Arreglo para TVs con webOS 3 en adelante: la app consigue primero la dirección final del video (los proveedores redirigen y a veces se cuelgan) y se la da al reproductor de la TV. En webOS 3 se usa primero el reproductor de la TV y el modo fluido queda de respaldo. Nuevo botón «Diagnóstico» en el aviso de error: prueba cada camino y muestra el resultado."
+  "latest": "3.0.2",
+  "notas": "Arreglo para webOS 3 en adelante, hecho con el diagnóstico de la TV: la app ahora usa el reproductor de la TV igual que la prueba que funcionó (un video nuevo cada vez y sin consultar al reproductor mientras carga). El modo fluido en esas TVs necesita el instalador 3.0.0."
 }
