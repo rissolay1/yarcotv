@@ -1,5 +1,5 @@
 {
   "version": "1.0.0",
-  "latest": "4.1.0",
-  "notas": "Reproductor optimizado: tipo de video para el reproductor de la TV, memoria liberada al cambiar de canal o película, idiomas y subtítulos sin pausar ni recargar, subtítulos externos, saltos más rápidos y la biblioteca oficial de LG (webOSTV.js)."
+  "latest": "4.1.1",
+  "notas": "La app declara los permisos de medios de la TV (media.operation y media.query) para leer y cambiar idiomas y subtítulos en los webOS más nuevos."
 }

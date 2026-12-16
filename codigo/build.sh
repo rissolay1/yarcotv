@@ -10,7 +10,7 @@ sed -i "s/var BUNDLED = '[0-9.]*';/var BUNDLED = '$V';/" app/boot.js
 python3 - "$V" <<'PY'
 import json,sys
 p='app/appinfo.json'
-j={"id":"com.yarcotv.app","version":sys.argv[1],"vendor":"YarcoTV","type":"web","main":"index.html","title":"YarcoTV","icon":"icon.png","largeIcon":"largeIcon.png","resolution":"1920x1080","disallowScrollingInMainWindow":True,"disableBackHistoryAPI":True,"bgColor":"#000000","iconColor":"#000000"}
+j={"id":"com.yarcotv.app","version":sys.argv[1],"vendor":"YarcoTV","type":"web","main":"index.html","title":"YarcoTV","icon":"icon.png","largeIcon":"largeIcon.png","resolution":"1920x1080","disallowScrollingInMainWindow":True,"disableBackHistoryAPI":True,"bgColor":"#000000","iconColor":"#000000","requiredPermissions":["media.operation","media.query"]}
 open(p,'w').write(json.dumps(j,indent=2)+'\n')
 PY
 NODE_PATH=/opt/node-tools/node_modules node -e "

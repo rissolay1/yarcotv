@@ -2,7 +2,7 @@
 
 App para televisores LG con webOS (webOS 2 y 3, modelos 2015–2016, y más nuevos) que reproduce tu propia lista IPTV (cuenta Xtream): TV en vivo, películas y series, con un diseño al estilo de las apps de streaming.
 
-Versión actual: **4.1.0** (instalador `instalador/YarcoTV_4.1.0.ipk`)
+Versión actual: **4.1.1** (instalador `instalador/YarcoTV_4.1.1.ipk`)
 
 ## Cómo reproduce
 
@@ -18,6 +18,7 @@ Desde la 4.0 la app se hizo de nuevo y reproduce igual que las apps IPTV comunes
 - Idiomas y subtítulos sin pausar ni recargar: pistas del navegador (`audioTracks` / `textTracks`, leídas en `loadedmetadata`; los subtítulos quedan en `hidden`), pistas que informa la TV, y subtítulos externos `.srt`/`.vtt` dibujados por la app.
 - Saltos: los toques de ◀ ▶ se juntan y el salto se aplica 400 ms después del último.
 - Detección de la TV y salida con `webOSTV.js` (biblioteca oficial de LG, Apache-2.0, ver `codigo/THIRD_PARTY.txt`).
+- `appinfo.json` declara `requiredPermissions: ["media.operation", "media.query"]` para las llamadas a `com.webos.media` (en webOS 2 y 3 no hacen falta; en los más nuevos sí). Esas llamadas van dentro de `try/catch` y, si la TV las rechaza, el menú de idiomas sigue funcionando con lo que sepa.
 - En PC, si la página trae `hls.js`, se usa solo como respaldo para HLS; en la TV nunca.
 
 ## Qué trae
@@ -32,7 +33,7 @@ Desde la 4.0 la app se hizo de nuevo y reproduce igual que las apps IPTV comunes
 
 ## Instalar
 
-1. Descarga `instalador/YarcoTV_4.1.0.ipk` e instálalo en modo desarrollador (webOS Dev Manager o `ares-install`).
+1. Descarga `instalador/YarcoTV_4.1.1.ipk` e instálalo en modo desarrollador (webOS Dev Manager o `ares-install`).
 2. Si ya tienes una versión 3.x, la app ofrece la 4.0 sola al abrirla («Instalar ahora»).
 
 La app no trae ninguna cuenta ni lista: cada usuario usa la suya.
