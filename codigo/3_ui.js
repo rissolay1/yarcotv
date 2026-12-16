@@ -49,7 +49,7 @@
   function popClose() { POP = null; cls($('pop'), 'on', false); }
   function popPick(i) {
     var P = POP, o = P && P.opts[i]; if (!o || o.hd) { return; }
-    if (!P.keep) { popClose(); }
+    if (!P.keep && !o.keep) { popClose(); }
     if (o.ok) { o.ok(); }
   }
   function popKey(k) {
@@ -113,7 +113,7 @@
       pointable(c, function () { self.f = c._idx; self.active = true; self.focusPaint(); if (self.onPtr) { self.onPtr(); } }, function () { self.onOk(self.list[c._idx], c._idx); });
     });
   }
-  Grid.prototype.metrics = function () { var r = rem(); this.cw = 10.2 * r; this.rh = 16 * r; this.cols = Math.max(1, Math.floor((this.box.offsetWidth || 72 * r) / this.cw)); };
+  Grid.prototype.metrics = function () { var r = rem(); this.cw = 10.2 * r; this.rh = 16 * r; this.cols = Math.max(1, Math.floor(((this.box.clientWidth ? this.box.clientWidth - 40 : 0) || 72 * r) / this.cw));   /* sin contar el aire de 20 px por lado */ };
   Grid.prototype.set = function (list) { this.list = list || []; this.f = 0; this.metrics(); this.pool.clear(); this.cards = {}; this.top = -1; this.paint(); };
   Grid.prototype.redraw = function () { this.pool.clear(); this.top = -1; this.paint(); };
   Grid.prototype.paint = function () {

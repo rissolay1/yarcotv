@@ -439,6 +439,16 @@
       setPaint(); return '';
     }
   };
+  /* clave de OpenSubtitles: se guarda solo en esta TV */
+  function osMenu() {
+    var c = osCfg(), o = [{ t: c ? 'Cambiar la clave' : 'Poner la clave (API Key)', ok: function () { showScreen(LOGIN, { back: true, mode: 'os' }); } }];
+    if (c) {
+      o.push({ t: 'Probar la conexión', ok: function () { toast('Probando OpenSubtitles…'); osTest(function (e) { toast(e ? 'No funcionó: ' + e : 'OpenSubtitles responde bien' + (c.user ? ' (con tu usuario)' : '') + '.'); }); } });
+      o.push({ t: 'Quitar la clave', ok: function () { store.del('v4_os'); store.del('v4_subpref'); OS.tok = null; setBuild(); toast('Clave quitada'); } });
+    }
+    o.push({ t: 'Cerrar' });
+    pop('Subtítulos en línea', 'Si un video no trae subtítulos, la app los busca en OpenSubtitles.com (español e inglés). Necesitas una clave gratuita (API Key) creada en opensubtitles.com/consumers. Con tu usuario y contraseña de OpenSubtitles (opcionales) tienes más descargas por día.', o);
+  }
   function setBuild() {
     var fmt = store.get('v4_livefmt_' + SRC, '');
     SET.opts = [
@@ -449,6 +459,7 @@
           { t: 'HLS (m3u8)', sel: fmt === 'm3u8', ok: function () { store.set('v4_livefmt_' + SRC, 'm3u8'); setBuild(); } },
           { t: 'TS', sel: fmt === 'ts', ok: function () { store.set('v4_livefmt_' + SRC, 'ts'); setBuild(); } }]);
       } },
+      { t: 'Subtítulos en línea', v: osCfg() ? 'OpenSubtitles · activado' : 'Sin configurar', ok: osMenu },
       { t: 'Borrar «Continuar viendo»', v: '', ok: function () { pop('¿Borrar «Continuar viendo»?', 'Se olvida por dónde ibas en cada película y serie de esta lista.', [{ t: 'Borrar', ok: function () { store.del('v4_h_' + SRC); toast('Listo'); } }, { t: 'Cancelar' }], { f: 1 }); } },
       { t: 'Buscar actualizaciones', v: 'Versión ' + VERSION, ok: function () { checkUpdate(true); } },
       { t: 'Versión de fábrica', v: (window.RT_FAB || VERSION === FAB_VER ? 'En uso · ' : 'Volver a la ') + FAB_VER, ok: fabMenu },

@@ -24,6 +24,16 @@
 <body>
 <main>
   <h1>YarcoTV</h1>
+  <div id="osBox" style="display:none">
+    <p>Subtítulos en línea: pega tu clave (API Key) de OpenSubtitles.com y toca «Enviar a la TV». La clave se crea gratis en <b>opensubtitles.com/consumers</b>.</p>
+    <label for="ok">API Key</label>
+    <input id="ok" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <label for="ou">Usuario de OpenSubtitles (opcional)</label>
+    <input id="ou" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <label for="op">Contraseña de OpenSubtitles (opcional)</label>
+    <input id="op" type="password" autocomplete="off">
+  </div>
+  <div id="tvBox">
   <p>Escribe los datos de tu lista IPTV y toca «Enviar a la TV». La TV se conecta sola.</p>
   <label for="h">Servidor</label>
   <input id="h" placeholder="http://servidor.com:80" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -33,6 +43,7 @@
   <input id="p" autocomplete="off" autocapitalize="off" spellcheck="false">
   <div class="or">o pega el enlace completo</div>
   <textarea id="l" placeholder="http://servidor/get.php?username=...&password=..." autocapitalize="off" spellcheck="false"></textarea>
+  </div>
   <button id="go">Enviar a la TV</button>
   <div id="msg"></div>
   <small>Los datos viajan cifrados con una clave que solo tienen este código QR y tu TV, y se borran del servidor de paso a las 12 horas.</small>
@@ -63,21 +74,31 @@
     var m = /^(https?:\/\/[^\s?]+)\/(?:get|player_api)\.php\?\S*username=([^&\s]+)\S*password=([^&\s]+)/i.exec(String(t).trim());
     return m ? { host: m[1], user: decodeURIComponent(m[2]), pass: decodeURIComponent(m[3]) } : null;
   }
+  var OSM = q.m === 'os';
+  if (OSM) { $('osBox').style.display = 'block'; $('tvBox').style.display = 'none'; document.title = 'YarcoTV · Subtítulos en línea'; }
   $('go').onclick = function () {
+    if (OSM) {
+      var k = $('ok').value.replace(/\s+/g, '');
+      if (k.length < 10) { msg('Pega la API Key de OpenSubtitles.', 'err'); return; }
+      return post({ oskey: k, osuser: $('ou').value.trim(), ospass: $('op').value });
+    }
     var a = $('l').value.trim() ? parseLink($('l').value) : { host: $('h').value.trim(), user: $('u').value.trim(), pass: $('p').value.trim() };
     if (!a || !a.host || !a.user || !a.pass) { msg('Completa servidor, usuario y contraseña, o pega un enlace get.php válido.', 'err'); return; }
     if (!/^https?:\/\//i.test(a.host)) { a.host = 'http://' + a.host; }
+    post(a);
+  };
+  function post(a) {
     $('go').disabled = true; msg('Enviando…');
     var x = new XMLHttpRequest();
     x.open('POST', NTFY + '/' + encodeURIComponent(q.t), true);
     x.onreadystatechange = function () {
       if (x.readyState !== 4) { return; }
       $('go').disabled = false;
-      if (x.status >= 200 && x.status < 300) { msg('¡Listo! Mira la TV: se está conectando.', 'ok'); }
+      if (x.status >= 200 && x.status < 300) { msg(OSM ? '¡Listo! Mira la TV: está probando la clave.' : '¡Listo! Mira la TV: se está conectando.', 'ok'); }
       else { msg('No se pudo enviar (' + (x.status || 'sin conexión') + '). Intenta otra vez.', 'err'); }
     };
     x.send(seal(a));
-  };
+  }
 }());
 </script>
 </body>

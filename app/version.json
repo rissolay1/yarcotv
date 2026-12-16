@@ -1,5 +1,5 @@
 {
   "version": "1.0.0",
-  "latest": "4.1.5",
-  "notas": "Subtítulos sin servicios privados de la TV: se usan los del navegador o la app los dibuja sobre el video. Catálogo más fluido: carátulas livianas, tarjetas recicladas y sin sombras, y se cortan las cargas que ya no hacen falta."
+  "latest": "4.1.6",
+  "notas": "Subtítulos en línea: si el video no trae, la app los busca en OpenSubtitles (español e inglés) con tu clave gratuita; también revisa las pistas que la TV anuncia tarde y permite adelantar o atrasar 0.5 s. Carátulas: el zoom ya no se corta en filas, «Más de…» ni en la cuadrícula."
 }
