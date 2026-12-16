@@ -126,6 +126,9 @@
     /* desde aqui, un error de la app se anota en el diagnostico (no se descarta la version) */
     window.onerror = function (msg, src, line) { log('ERROR ' + msg + ' (línea ' + line + ')'); return true; };
   }
-  window.YV = { log: LOG, P: function () { return P; }, PX: PX, ver: VERSION, lang: langName };
+  window.YV = { log: LOG, P: function () { return P; }, PX: PX, ver: VERSION, lang: langName,
+    /* para diagnostico: abrir un titulo por su numero */
+    vod: function (id, ext, name, at) { playVod({ t: 'movie', id: id, ext: ext, name: name || ('#' + id) }, null, 0, at || 0); },
+    live: function (it) { playLive(it, [it], 0); }, ct: function () { return ct(); }, tvTest: function () { tvTest(); } };
   boot();
 }());

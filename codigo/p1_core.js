@@ -3,7 +3,7 @@
    El servicio de la TV (proxy y modo fluido con FFmpeg) se usa tal cual, sin cambios. */
 (function () {
   'use strict';
-  var VERSION = '2.1.12';
+  var VERSION = '3.0.0';
   var UPD_BASE = 'https://raw.githubusercontent.com/rissolay1/yarcotv/main/app/';
   var OLD_VER = '1.1.12', OLD_BASE = 'https://raw.githubusercontent.com/rissolay1/rissotv/7adda30/yarco/app/';
   var K = { L: 37, U: 38, R: 39, D: 40, OK: 13, BACK: 461, ESC: 27, BS: 8, PLAY: 415, PAUSE: 19, PP: 10252, STOP: 413, FF: 417, RW: 412,
@@ -161,22 +161,10 @@
       else if (!PX.ok) { PX.why = (r && r.errorText) ? r.errorText : 'servicio no disponible'; log('servicio: ' + PX.why); }
     });
   }
-  /* se vuelve a pedir el servicio a la TV (ella lo arranca de nuevo); se insiste cada 5 s durante 2 minutos */
-  var pxRsT = 0;
-  function pxRestart() {
-    if (pxRsT) { return; } /* ya se esta reiniciando */
-    var n = 0;
-    function again() {
-      if (PX.ok || ++n > 24) { pxRsT = 0; return; }
-      if (PX.br) { try { PX.br.cancel(); } catch (e) {} PX.br = null; }
-      pxStart(); pxRsT = setTimeout(again, 5000);
-    }
-    pxRsT = setTimeout(again, 1500);
-  }
   function pxPing(n) {
     xhr(pxBase() + '/ping', 3000, function (t) {
-      if (t === 'ok' && !PX.ok) { PX.ok = true; PX.why = 'listo'; log('servicio listo v' + PX.ver); ffCheck(0); }
-    }, function () { if (PX.ok) { return; } if (PX.why !== 'se reinicia') { PX.why = 'sin respuesta'; } if (n < 6) { setTimeout(function () { pxPing(n + 1); }, 2000); } });
+      if (t === 'ok') { PX.ok = true; PX.why = 'listo'; log('servicio listo v' + PX.ver); ffCheck(0); }
+    }, function () { PX.ok = false; PX.why = 'sin respuesta'; if (n < 6) { setTimeout(function () { pxPing(n + 1); }, 2000); } });
   }
   function ffCheck(n) {
     xhr(pxBase() + '/flinfo', 3000, function (t) {

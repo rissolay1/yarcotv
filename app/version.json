@@ -1,5 +1,5 @@
 {
   "version": "1.0.0",
-  "latest": "2.1.12",
-  "notas": "Arreglo para TVs con webOS 3.0 (modelos 2016 como la UH6350): la app confundía el número de software de la TV (05.70.55) con webOS 5 y no usaba el modo fluido. Ahora la detecta bien y reproduce igual que en webOS 2."
+  "latest": "3.0.0",
+  "notas": "Reproductor nuevo, hecho desde cero. Abre más rápido, adelantar y retroceder ya no traba el video, los canales tienen un respaldo extra y hay un botón «Probar la TV» para saber si falla la TV o el proveedor. Para usar todo, instala el instalador nuevo YarcoTV_3.0.0.ipk (trae el servicio nuevo)."
 }
