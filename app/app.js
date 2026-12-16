@@ -3,7 +3,7 @@
    El servicio de la TV (proxy y modo fluido con FFmpeg) se usa tal cual, sin cambios. */
 (function () {
   'use strict';
-  var VERSION = '3.0.3';
+  var VERSION = '3.0.4';
   var UPD_BASE = 'https://raw.githubusercontent.com/rissolay1/yarcotv/main/app/';
   var OLD_VER = '1.1.12', OLD_BASE = 'https://raw.githubusercontent.com/rissolay1/rissotv/7adda30/yarco/app/';
   var K = { L: 37, U: 38, R: 39, D: 40, OK: 13, BACK: 461, ESC: 27, BS: 8, PLAY: 415, PAUSE: 19, PP: 10252, STOP: 413, FF: 417, RW: 412,
@@ -1951,13 +1951,26 @@
     if (P.opening) {
       /* algunos proveedores tardan hasta ~35 s en empezar a enviar (medido en la lista 1): se les da ese tiempo,
          porque rendirse antes y probar otro camino vuelve a empezar la espera desde cero */
-      var o = P.opening, el = t - o.at, lim = P.mode === 'fluido' ? 70000 : (P.live ? 30000 : 60000);
-      if (!P.live && !P.gotData && P.mode === 'normal' && el > 45000) { fail('el proveedor no envió datos en ' + Math.round(el / 1000) + ' s'); return; }
-      if (el > lim) { fail('no empezó en ' + Math.round(el / 1000) + ' s'); return; }
+      var o = P.opening, el = t - o.at, c0 = V.currentTime || 0;
+      /* si el video ya avanza (aunque la TV no avise con eventos), esta reproduciendo */
+      if (!V.paused && !V.seeking && V.readyState >= 2 && c0 > 0) {
+        if (o.c0 == null) { o.c0 = c0; } else if (c0 > o.c0 + 0.5 && (!P.seekTo || Math.abs(c0 - P.seekTo) < 60)) { opened(); P.wdT = setTimeout(function () { wd(seq); }, 1000); return; }
+      }
+      if (V.readyState >= 2 || V.buffered && V.buffered.length) { P.gotData = true; }
+      /* sin limite de tiempo: solo se da por fallido si en 2 minutos no llego NADA del proveedor */
+      /* canales: si en 20 s no avanza, se prueba otro formato (m3u8 -> ts -> fluido); el aviso de error sale solo si fallan todos */
+      if (P.live && el > 20000) { fail('el canal no avanzó en ' + Math.round(el / 1000) + ' s'); return; }
+      if (!P.gotData && el > 120000) { fail('el proveedor no envió nada en ' + Math.round(el / 1000) + ' s'); return; }
       if (el > 8000) { spinTx((P.live ? 'El canal' : 'El proveedor') + ' está tardando en responder… ' + Math.round(el / 1000) + ' s'); }
     } else if (P.seekP) {
+      var cs = V.currentTime || 0;
+      if (!V.paused && !V.seeking && V.readyState >= 2 && Math.abs(cs - P.seekP.t) < 25) {
+        if (P.seekP.c0 == null) { P.seekP.c0 = cs; } else if (cs > P.seekP.c0 + 0.5) { P.seekP = null; P.progAt = t; spin(false); P.wdT = setTimeout(function () { wd(seq); }, 1000); return; }
+      }
       if (t - P.seekP.at > 20000) { var st = P.seekP.t; P.seekP = null; log('salto sin avance: se reabre'); openAt(st, 'salto'); return; }
     } else if (!V.paused && !P.userPause && P.played) {
+      var cp = V.currentTime || 0;
+      if (P.wdCT !== cp) { P.wdCT = cp; P.progAt = t; }
       if (t - P.progAt > (P.live ? 20000 : 30000)) {
         P.stallN++;
         log('sin avance ' + Math.round((t - P.progAt) / 1000) + ' s (' + P.stallN + ')');
@@ -2499,7 +2512,6 @@
     WT.poll = setInterval(function () {
       if (!P || P.seq !== seq) { clearInterval(WT.poll); return; }
       var id = V && V.mediaId;
-      if (id && !oldWebkit()) { clearInterval(WT.poll); return; }
       if (id) { clearInterval(WT.poll); WT.mid = id; WT.br = luna('luna://com.webos.media/subscribe', { mediaId: id, subscribe: true }, function (r) { wtMsg(r, seq); }); }
       else if (++n > 1200) { clearInterval(WT.poll); }
     }, 100);
