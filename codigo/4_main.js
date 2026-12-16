@@ -171,6 +171,7 @@
     for (r = 0; r < R.length; r++) {
       row = R[r]; c = HOME.cols[r] || 0;
       var near = Math.abs(r - Math.max(0, HOME.r)) <= 2;
+      if (HOME.rowEls && HOME.rowEls[r]) { HOME.rowEls[r].style.opacity = r < HOME.r ? '0' : '1'; }
       var first = Math.max(0, Math.min(c - 3, row.items.length - 9));
       if (!fromPtr || r !== HOME.r) { tf(row.inner, -first * 9.3 * rr, 0); }
       for (i = 0; i < row.cards.length; i++) {
@@ -439,6 +440,7 @@
       } },
       { t: 'Borrar «Continuar viendo»', v: '', ok: function () { pop('¿Borrar «Continuar viendo»?', 'Se olvida por dónde ibas en cada película y serie de esta lista.', [{ t: 'Borrar', ok: function () { store.del('v4_h_' + SRC); toast('Listo'); } }, { t: 'Cancelar' }], { f: 1 }); } },
       { t: 'Buscar actualizaciones', v: 'Versión ' + VERSION, ok: function () { checkUpdate(true); } },
+      { t: 'Versión de fábrica', v: (window.RT_FAB || VERSION === FAB_VER ? 'En uso · ' : 'Volver a la ') + FAB_VER, ok: fabMenu },
       { t: 'Acerca de YarcoTV', v: '', ok: function () {
         pop('YarcoTV ' + VERSION, 'Tu lista IPTV en tu TV LG. Los videos se reproducen directo con el reproductor de la TV. El contenido para adultos está siempre oculto.' +
           '\nTV: ' + (DEV.model ? DEV.model + ' · ' : '') + (DEV.sdk ? 'webOS ' + DEV.sdk : OLDWK ? 'webOS 1/2' : CHROME ? 'navegador Chrome ' + CHROME : 'desconocida'), [{ t: 'Cerrar' }]);

@@ -48,7 +48,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0b0d; c
 
 #rowsWrap { position: absolute; left: 0; top: 0; width: 100%; bottom: 0; overflow: hidden; pointer-events: none; }
 #rows { position: absolute; left: 0; top: 24rem; pointer-events: auto; width: 100%; -webkit-transition: -webkit-transform .28s ease-out; transition: transform .28s ease-out; }
-.row { position: relative; height: 16.6rem; }
+.row { position: relative; height: 16.6rem; -webkit-transition: opacity .2s; transition: opacity .2s; }
 .rowT { position: absolute; left: 3.2rem; top: .3rem; font-size: 1.35rem; font-weight: 700; color: #e5e5e5; }
 .rowS { position: absolute; left: 0; top: 2.6rem; width: 100%; height: 14rem; overflow: hidden; }
 .rowI { position: absolute; left: 3.2rem; top: .6rem; white-space: nowrap; -webkit-transition: -webkit-transform .25s ease-out; transition: transform .25s ease-out; }
@@ -228,3 +228,45 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0b0d; c
 /* puntero del Magic Remote: las tarjetas no se agrandan al pasar, para que no tiemble */
 .ptr .cd.f { -webkit-transform: scale(1.06); transform: scale(1.06); }
 #hud:not(.off) ~ #subBox { bottom: 15rem; }
+
+/* ---------- íconos dibujados (no dependen de la letra de la TV) ---------- */
+.ico { display: inline-block; position: relative; vertical-align: middle; margin: -.2em .55em 0 0; font-style: normal; }
+.btn .ic .ico { margin-right: 0; }
+.ic-list { width: 1em; height: .8em; }
+.ic-list:before, .ic-list:after { content: ""; position: absolute; left: 0; width: 100%; height: .14em; background: currentColor; border-radius: .07em; }
+.ic-list:before { top: 0; box-shadow: 0 .33em 0 currentColor; }
+.ic-list:after { bottom: 0; }
+.ic-redo { width: .9em; height: .9em; border: .13em solid currentColor; border-top-color: transparent; border-radius: 50%; }
+.ic-redo:after { content: ""; position: absolute; right: -.2em; top: -.12em; border-style: solid; border-width: 0 .2em .3em .2em;
+  border-color: transparent transparent currentColor transparent; -webkit-transform: rotate(35deg); transform: rotate(35deg); }
+.ic-info { width: 1em; height: 1em; border: .12em solid currentColor; border-radius: 50%; }
+.ic-info:before { content: ""; position: absolute; left: 50%; top: .17em; width: .13em; height: .13em; margin-left: -.065em; background: currentColor; border-radius: 50%; }
+.ic-info:after { content: ""; position: absolute; left: 50%; top: .38em; width: .13em; height: .36em; margin-left: -.065em; background: currentColor; }
+.ic-check { width: .38em; height: .72em; border-right: .15em solid currentColor; border-bottom: .15em solid currentColor; margin-top: -.45em;
+  -webkit-transform: rotate(40deg); transform: rotate(40deg); }
+.ic-plus { width: .8em; height: .8em; }
+.ic-plus:before, .ic-plus:after { content: ""; position: absolute; background: currentColor; border-radius: .06em; }
+.ic-plus:before { left: 0; top: 50%; width: 100%; height: .14em; margin-top: -.07em; }
+.ic-plus:after { top: 0; left: 50%; height: 100%; width: .14em; margin-left: -.07em; }
+
+/* ---------- ficha más compacta: carátula grande, texto junto a ella y «Más de…» abajo ---------- */
+#detPo { top: 5rem; width: 15rem; height: 22rem; box-shadow: 0 .8rem 2rem rgba(0,0,0,.7); }
+#detTx { left: 20.8rem; top: 5.2rem; width: 46rem; }
+#detTitle { font-size: 2.7rem; }
+#detPlot { max-height: 4.8rem; }
+#detCast { max-height: 2.7rem; }
+#detBtns { left: 20.8rem; top: 22.6rem; }
+#detSeas { top: 28.6rem; }
+#detEpsW { top: 32.2rem; }
+#detMore { position: absolute; left: 0; top: 29.2rem; width: 100%; height: 20rem; }
+#detMoreT { position: absolute; left: 3.2rem; top: 0; font-size: 1.35rem; font-weight: 700; color: #e5e5e5; }
+#detMoreS { position: absolute; left: 0; top: 2.4rem; width: 100%; height: 17rem; overflow: hidden; }
+#detMoreI { position: absolute; left: 3.2rem; top: .8rem; white-space: nowrap; -webkit-transition: -webkit-transform .25s ease-out; transition: transform .25s ease-out; }
+
+/* ---------- agregar lista: formulario a la izquierda, QR para el celular a la derecha ---------- */
+#lgBox { left: 7rem; margin-left: 0; width: 44rem; }
+#lgQr { position: absolute; left: 58rem; top: 50%; width: 32rem; margin-top: -16.5rem; text-align: center; padding: 1.6rem; border-radius: .8rem; background: #141418; }
+#lgQrT { font-size: 1.6rem; font-weight: 900; margin-bottom: 1rem; }
+#lgQrC { width: 17rem; height: 17rem; border-radius: .4rem; background: #fff; }
+.lgQrH { font-size: 1.05rem; color: #bbb; margin-top: .6rem; line-height: 1.35; }
+#lgQrS { font-size: 1.05rem; color: #46d369; margin-top: 1rem; min-height: 1.5rem; }

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var BASE = 'https://raw.githubusercontent.com/rissolay1/yarcotv/main/app/';
-  var BUNDLED = '4.1.1';
+  var BUNDLED = '4.1.2';
   var FILES = ['body.html', 'app.css', 'qr.js', 'app.js'];
   var started = false;
 
@@ -46,6 +46,7 @@
   function run(pkg, ver, remote) {
     if (started) { return; } started = true;
     window.RT_VERSION = ver;
+    window.RT_BUNDLED = BUNDLED;
     window.RT_REMOTE = !!remote;
     document.getElementById('rtCss').textContent = pkg['app.css'];
     var boot = document.getElementById('rtBoot');
@@ -75,6 +76,13 @@
     loadAll('', 8000, function (pkg) { run(pkg, BUNDLED, false); }, function () { status('No se pudo iniciar la app'); });
   }
   function runBest() {
+    /* versión de fábrica: si el usuario la restauró en Ajustes, se usa esa copia guardada.
+       Si después instaló otro .ipk desde la PC, manda el .ipk nuevo. */
+    var fab = lsGet('rt_fab');
+    if (lsGet('rt_fab_on') && fab && fab.files && fab.files['app.js']) {
+      if (lsGet('rt_fab_bundled') === BUNDLED) { window.RT_FAB = true; run(fab.files, fab.ver, false); return; }
+      try { localStorage.removeItem('rt_fab_on'); } catch (e) {}
+    }
     var c = lsGet('rt_upd');
     if (c && c.ver && cmp(c.ver, BUNDLED) > 0 && c.files && c.ver !== lsGet('rt_upd_bad')) { run(c.files, c.ver, true); }
     else { runLocal(); }

@@ -12,6 +12,8 @@
       $('detTitle').innerHTML = esc(it.name); $('detMeta').innerHTML = ''; $('detPlot').innerHTML = 'Cargando…'; $('detCast').innerHTML = '';
       bg($('detPo'), it.img); bg($('detBg'), it.img); $('detBg').style.opacity = '0.35';
       $('detSeas').innerHTML = ''; $('detEps').innerHTML = ''; DET.seasonEls = []; DET.epEls = [];
+      DET.more = []; DET.moreEls = []; DET.mf = 0; $('detMoreI').innerHTML = ''; cls($('detMore'), 'hide', true);
+      if (it.k === 'movie') { detMore(it); }
       detButtons();
       var mine = it;
       var done = function (inf) {
@@ -47,7 +49,7 @@
       if (DET.zone === 'btns') {
         if (k === KEY.L) { DET.bf = Math.max(0, DET.bf - 1); }
         else if (k === KEY.R) { DET.bf = Math.min(DET.btns.length - 1, DET.bf + 1); }
-        else if (k === KEY.D) { if (hasS) { DET.zone = 'seas'; } else if (hasE) { DET.zone = 'eps'; } }
+        else if (k === KEY.D) { if (hasS) { DET.zone = 'seas'; } else if (hasE) { DET.zone = 'eps'; } else if (DET.moreEls.length) { DET.zone = 'more'; } }
         else if (k === KEY.OK) { if (DET.btns[DET.bf]) { DET.btns[DET.bf]._po(); } return; }
       } else if (DET.zone === 'seas') {
         if (k === KEY.L && DET.sf > 0) { DET.sf--; detSeasonPick(); }
@@ -55,6 +57,11 @@
         else if (k === KEY.U) { DET.zone = 'btns'; }
         else if (k === KEY.D && hasE) { DET.zone = 'eps'; }
         else if (k === KEY.OK && hasE) { DET.zone = 'eps'; }
+      } else if (DET.zone === 'more') {
+        if (k === KEY.L && DET.mf > 0) { DET.mf--; }
+        else if (k === KEY.R && DET.mf < DET.moreEls.length - 1) { DET.mf++; }
+        else if (k === KEY.U) { DET.zone = 'btns'; }
+        else if (k === KEY.OK) { var m = DET.more[DET.mf]; if (m) { openDetail(m); } return; }
       } else if (DET.zone === 'eps') {
         if (k === KEY.L && DET.ef > 0) { DET.ef--; }
         else if (k === KEY.R && DET.ef < DET.epEls.length - 1) { DET.ef++; }
@@ -127,10 +134,37 @@
     }
     detPaint();
   }
+  /* películas: debajo de la ficha, más títulos de la misma categoría (llena el espacio vacío) */
+  function detMore(it) {
+    var mine = it;
+    cats('movie', function (e, cl) {
+      var name = ''; for (var i = 0; i < cl.length; i++) { if (cl[i].id === it.cat) { name = cl[i].name; } }
+      items('movie', it.cat, function (e2, list) {
+        if (DET.it !== mine) { return; }
+        var o = [];
+        for (var j = 0; j < list.length && o.length < 24; j++) { if (list[j].id !== it.id) { o.push(list[j]); } }
+        if (!o.length) { return; }
+        DET.more = o; DET.moreEls = [];
+        $('detMoreT').innerHTML = name ? 'Más de ' + esc(name) : 'Más títulos';
+        var box = $('detMoreI'); box.innerHTML = '';
+        for (j = 0; j < o.length; j++) {
+          (function (j) {
+            var c = cardFor(o[j]);
+            pointable(c, function () { DET.zone = 'more'; DET.mf = j; detPaint(true); }, function () { openDetail(DET.more[j]); });
+            box.appendChild(c); DET.moreEls.push(c); if (j < 14) { cardImg(c); }
+          }(j));
+        }
+        for (j = 14; j < DET.moreEls.length; j++) { cardImg(DET.moreEls[j]); }
+        cls($('detMore'), 'hide', false); detPaint();
+      });
+    });
+  }
   function detPaint(fromPtr) {
     var i;
     for (i = 0; i < DET.btns.length; i++) { cls(DET.btns[i], 'f', DET.zone === 'btns' && i === DET.bf); }
     for (i = 0; i < DET.seasonEls.length; i++) { cls(DET.seasonEls[i], 'sel', i === DET.sf); cls(DET.seasonEls[i], 'f', DET.zone === 'seas' && i === DET.sf); }
     for (i = 0; i < DET.epEls.length; i++) { cls(DET.epEls[i], 'f', DET.zone === 'eps' && i === DET.ef); }
+    for (i = 0; i < DET.moreEls.length; i++) { cls(DET.moreEls[i], 'f', DET.zone === 'more' && i === DET.mf); }
+    if (!fromPtr && DET.moreEls.length) { tf($('detMoreI'), -Math.max(0, Math.min(DET.mf - 3, DET.moreEls.length - 9)) * 9.3 * rem(), 0); }
     if (!fromPtr) { tf($('detEps'), -Math.max(0, DET.ef - 2) * 17.9 * rem(), 0); }
   }

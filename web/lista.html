@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YarcoTV · Enviar lista a la TV</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, Roboto, Arial, sans-serif; background: #0b0b0d; color: #fff; }
+  main { max-width: 460px; margin: 0 auto; padding: 28px 20px 40px; }
+  h1 { color: #e50914; font-size: 30px; margin: 0 0 4px; letter-spacing: 1px; }
+  p { color: #aaa; line-height: 1.45; margin: 0 0 18px; }
+  label { display: block; font-size: 14px; color: #bbb; margin: 14px 0 6px; }
+  input, textarea { width: 100%; font-size: 17px; padding: 13px 14px; border-radius: 8px; border: 1px solid #333; background: #1a1a1f; color: #fff; }
+  textarea { height: 84px; resize: vertical; }
+  .or { text-align: center; color: #666; margin: 18px 0 4px; font-size: 13px; }
+  button { width: 100%; margin-top: 22px; font-size: 18px; font-weight: 700; padding: 15px; border: 0; border-radius: 8px; background: #e50914; color: #fff; }
+  button:disabled { opacity: .5; }
+  #msg { margin-top: 16px; min-height: 22px; text-align: center; }
+  .ok { color: #46d369; } .err { color: #ff6b6b; }
+  small { display: block; color: #666; margin-top: 26px; line-height: 1.4; }
+</style>
+</head>
+<body>
+<main>
+  <h1>YarcoTV</h1>
+  <p>Escribe los datos de tu lista IPTV y toca «Enviar a la TV». La TV se conecta sola.</p>
+  <label for="h">Servidor</label>
+  <input id="h" placeholder="http://servidor.com:80" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <label for="u">Usuario</label>
+  <input id="u" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <label for="p">Contraseña</label>
+  <input id="p" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="or">o pega el enlace completo</div>
+  <textarea id="l" placeholder="http://servidor/get.php?username=...&password=..." autocapitalize="off" spellcheck="false"></textarea>
+  <button id="go">Enviar a la TV</button>
+  <div id="msg"></div>
+  <small>Los datos viajan cifrados con una clave que solo tienen este código QR y tu TV, y se borran del servidor de paso a las 12 horas.</small>
+</main>
+<script>
+(function () {
+  var q = {}, h = location.hash.replace(/^#/, '').split('&');
+  for (var i = 0; i < h.length; i++) { var kv = h[i].split('='); q[kv[0]] = decodeURIComponent(kv[1] || ''); }
+  var NTFY = q.n || 'https://ntfy.sh';
+  var $ = function (id) { return document.getElementById(id); };
+  function msg(t, c) { $('msg').textContent = t; $('msg').className = c || ''; }
+  if (!q.t || !q.k) { msg('Este enlace no es válido. Vuelve a escanear el código de la TV.', 'err'); $('go').disabled = true; return; }
+  /* mismo cifrado que la TV: xorshift32 sembrado con la clave del QR */
+  function imul(a, b) { var ah = (a >>> 16) & 65535, al = a & 65535, bh = (b >>> 16) & 65535, bl = b & 65535; return ((al * bl) + (((ah * bl + al * bh) << 16) >>> 0)) | 0; }
+  function stream(key, n) {
+    var s = 2166136261, i, out = [];
+    for (i = 0; i < key.length; i++) { s = imul(s ^ key.charCodeAt(i), 16777619) >>> 0; }
+    if (!s) { s = 1; }
+    for (i = 0; i < n; i++) { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; out.push(s & 255); }
+    return out;
+  }
+  function seal(obj) {
+    var bytes = unescape(encodeURIComponent(JSON.stringify(obj))), ks = stream(q.k, bytes.length), o = '';
+    for (var i = 0; i < bytes.length; i++) { o += String.fromCharCode(bytes.charCodeAt(i) ^ ks[i]); }
+    return 'yv1:' + btoa(o);
+  }
+  function parseLink(t) {
+    var m = /^(https?:\/\/[^\s?]+)\/(?:get|player_api)\.php\?\S*username=([^&\s]+)\S*password=([^&\s]+)/i.exec(String(t).trim());
+    return m ? { host: m[1], user: decodeURIComponent(m[2]), pass: decodeURIComponent(m[3]) } : null;
+  }
+  $('go').onclick = function () {
+    var a = $('l').value.trim() ? parseLink($('l').value) : { host: $('h').value.trim(), user: $('u').value.trim(), pass: $('p').value.trim() };
+    if (!a || !a.host || !a.user || !a.pass) { msg('Completa servidor, usuario y contraseña, o pega un enlace get.php válido.', 'err'); return; }
+    if (!/^https?:\/\//i.test(a.host)) { a.host = 'http://' + a.host; }
+    $('go').disabled = true; msg('Enviando…');
+    var x = new XMLHttpRequest();
+    x.open('POST', NTFY + '/' + encodeURIComponent(q.t), true);
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4) { return; }
+      $('go').disabled = false;
+      if (x.status >= 200 && x.status < 300) { msg('¡Listo! Mira la TV: se está conectando.', 'ok'); }
+      else { msg('No se pudo enviar (' + (x.status || 'sin conexión') + '). Intenta otra vez.', 'err'); }
+    };
+    x.send(seal(a));
+  };
+}());
+</script>
+</body>
+</html>

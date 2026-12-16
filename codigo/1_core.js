@@ -4,14 +4,22 @@
    el video carga; los idiomas se piden cuando el video ya avanza. */
 (function () {
   'use strict';
-  var VERSION = '4.1.1';
+  var VERSION = '4.1.2';
+  /* versión de fábrica: a la que se puede volver desde Ajustes si una actualización futura falla */
+  var FAB_VER = '4.1.2';
+  var FAB_URL = 'https://raw.githubusercontent.com/rissolay1/yarcotv/fabrica-' + FAB_VER + '/app/';
   var UPD = 'https://raw.githubusercontent.com/rissolay1/yarcotv/main/app/';
   var KEY = { L: 37, U: 38, R: 39, D: 40, OK: 13, BACK: 461, ESC: 27, BS: 8, PLAY: 415, PAUSE: 19, PP: 10252, STOP: 413,
     FF: 417, RW: 412, CHU: 33, CHD: 34, RED: 403, GREEN: 404, YELLOW: 405, BLUE: 406 };
 
   /* ---------- utilidades ---------- */
   function $(id) { return document.getElementById(id); }
-  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) { e.className = cls; } if (html != null) { e.innerHTML = html; } return e; }
+  /* íconos dibujados con CSS: la letra de las TVs LG antiguas no trae ☰ ↺ ⓘ ✓ y salían como cuadritos */
+  var ICONS = { '\u2630': 'ic-list', '\u21BA': 'ic-redo', '\u24D8': 'ic-info', '\u2713': 'ic-check', '\uFF0B': 'ic-plus' };
+  function icons(html) {
+    return String(html).replace(/[\u2630\u21BA\u24D8\u2713\uFF0B]/g, function (c) { return '<i class="ico ' + ICONS[c] + '"></i>'; });
+  }
+  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) { e.className = cls; } if (html != null) { e.innerHTML = icons(html); } return e; }
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function now() { return new Date().getTime(); }
   function cls(e, c, on) { if (!e) { return; } var s = ' ' + e.className + ' ', h = s.indexOf(' ' + c + ' ') >= 0; if (on && !h) { e.className = (e.className + ' ' + c).replace(/^\s+/, ''); } else if (!on && h) { e.className = s.replace(' ' + c + ' ', ' ').replace(/^\s+|\s+$/g, ''); } }

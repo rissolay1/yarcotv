@@ -2,7 +2,7 @@
 
 App para televisores LG con webOS (webOS 2 y 3, modelos 2015–2016, y más nuevos) que reproduce tu propia lista IPTV (cuenta Xtream): TV en vivo, películas y series, con un diseño al estilo de las apps de streaming.
 
-Versión actual: **4.1.1** (instalador `instalador/YarcoTV_4.1.1.ipk`)
+Versión actual: **4.1.2** (instalador `instalador/YarcoTV_4.1.2.ipk`)
 
 ## Cómo reproduce
 
@@ -27,13 +27,14 @@ Desde la 4.0 la app se hizo de nuevo y reproduce igual que las apps IPTV comunes
 - Películas y Series con categorías y cuadrícula; TV en vivo por categorías; búsqueda con teclado en pantalla.
 - Ficha con temporadas y capítulos; «Continuar» y «Desde el inicio».
 - Reproductor: el primer toque de ◀ ▶ solo muestra la barra; los siguientes adelantan o retroceden y la barra muestra a dónde vas; «Atrás» oculta la barra y luego vuelve a la ficha.
-- Varias listas IPTV (las que ya tenías guardadas siguen ahí).
+- Varias listas IPTV (las que ya tenías guardadas siguen ahí). Al agregar una lista, la TV muestra un código QR: con el celular se abre `web/lista.html`, se escriben los datos y llegan a la TV cifrados (pasan por ntfy.sh con un canal de nombre al azar; la clave solo está en el QR).
+- **Versión de fábrica (4.1.2):** en Ajustes → «Versión de fábrica» se puede volver a la 4.1.2 si una actualización futura falla. La TV guarda una copia completa al usarla por primera vez y, si no la tiene, la baja de la etiqueta `fabrica-4.1.2` de este repositorio, que no cambia nunca. Las listas, «Mi lista» y lo visto se conservan. Si después se instala otro `.ipk` desde la PC, manda ese `.ipk`.
 - Control remoto normal y puntero del Magic Remote.
 - El contenido para adultos está siempre oculto.
 
 ## Instalar
 
-1. Descarga `instalador/YarcoTV_4.1.1.ipk` e instálalo en modo desarrollador (webOS Dev Manager o `ares-install`).
+1. Descarga `instalador/YarcoTV_4.1.2.ipk` e instálalo en modo desarrollador (webOS Dev Manager o `ares-install`).
 2. Si ya tienes una versión 3.x, la app ofrece la 4.0 sola al abrirla («Instalar ahora»).
 
 La app no trae ninguna cuenta ni lista: cada usuario usa la suya.

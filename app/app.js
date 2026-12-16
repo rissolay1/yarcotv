@@ -7,14 +7,22 @@
    el video carga; los idiomas se piden cuando el video ya avanza. */
 (function () {
   'use strict';
-  var VERSION = '4.1.1';
+  var VERSION = '4.1.2';
+  /* versión de fábrica: a la que se puede volver desde Ajustes si una actualización futura falla */
+  var FAB_VER = '4.1.2';
+  var FAB_URL = 'https://raw.githubusercontent.com/rissolay1/yarcotv/fabrica-' + FAB_VER + '/app/';
   var UPD = 'https://raw.githubusercontent.com/rissolay1/yarcotv/main/app/';
   var KEY = { L: 37, U: 38, R: 39, D: 40, OK: 13, BACK: 461, ESC: 27, BS: 8, PLAY: 415, PAUSE: 19, PP: 10252, STOP: 413,
     FF: 417, RW: 412, CHU: 33, CHD: 34, RED: 403, GREEN: 404, YELLOW: 405, BLUE: 406 };
 
   /* ---------- utilidades ---------- */
   function $(id) { return document.getElementById(id); }
-  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) { e.className = cls; } if (html != null) { e.innerHTML = html; } return e; }
+  /* íconos dibujados con CSS: la letra de las TVs LG antiguas no trae ☰ ↺ ⓘ ✓ y salían como cuadritos */
+  var ICONS = { '\u2630': 'ic-list', '\u21BA': 'ic-redo', '\u24D8': 'ic-info', '\u2713': 'ic-check', '\uFF0B': 'ic-plus' };
+  function icons(html) {
+    return String(html).replace(/[\u2630\u21BA\u24D8\u2713\uFF0B]/g, function (c) { return '<i class="ico ' + ICONS[c] + '"></i>'; });
+  }
+  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) { e.className = cls; } if (html != null) { e.innerHTML = icons(html); } return e; }
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function now() { return new Date().getTime(); }
   function cls(e, c, on) { if (!e) { return; } var s = ' ' + e.className + ' ', h = s.indexOf(' ' + c + ' ') >= 0; if (on && !h) { e.className = (e.className + ' ' + c).replace(/^\s+/, ''); } else if (!on && h) { e.className = s.replace(' ' + c + ' ', ' ').replace(/^\s+|\s+$/g, ''); } }
@@ -583,6 +591,7 @@
     for (r = 0; r < R.length; r++) {
       row = R[r]; c = HOME.cols[r] || 0;
       var near = Math.abs(r - Math.max(0, HOME.r)) <= 2;
+      if (HOME.rowEls && HOME.rowEls[r]) { HOME.rowEls[r].style.opacity = r < HOME.r ? '0' : '1'; }
       var first = Math.max(0, Math.min(c - 3, row.items.length - 9));
       if (!fromPtr || r !== HOME.r) { tf(row.inner, -first * 9.3 * rr, 0); }
       for (i = 0; i < row.cards.length; i++) {
@@ -851,6 +860,7 @@
       } },
       { t: 'Borrar «Continuar viendo»', v: '', ok: function () { pop('¿Borrar «Continuar viendo»?', 'Se olvida por dónde ibas en cada película y serie de esta lista.', [{ t: 'Borrar', ok: function () { store.del('v4_h_' + SRC); toast('Listo'); } }, { t: 'Cancelar' }], { f: 1 }); } },
       { t: 'Buscar actualizaciones', v: 'Versión ' + VERSION, ok: function () { checkUpdate(true); } },
+      { t: 'Versión de fábrica', v: (window.RT_FAB || VERSION === FAB_VER ? 'En uso · ' : 'Volver a la ') + FAB_VER, ok: fabMenu },
       { t: 'Acerca de YarcoTV', v: '', ok: function () {
         pop('YarcoTV ' + VERSION, 'Tu lista IPTV en tu TV LG. Los videos se reproducen directo con el reproductor de la TV. El contenido para adultos está siempre oculto.' +
           '\nTV: ' + (DEV.model ? DEV.model + ' · ' : '') + (DEV.sdk ? 'webOS ' + DEV.sdk : OLDWK ? 'webOS 1/2' : CHROME ? 'navegador Chrome ' + CHROME : 'desconocida'), [{ t: 'Cerrar' }]);
@@ -904,6 +914,8 @@
       $('detTitle').innerHTML = esc(it.name); $('detMeta').innerHTML = ''; $('detPlot').innerHTML = 'Cargando…'; $('detCast').innerHTML = '';
       bg($('detPo'), it.img); bg($('detBg'), it.img); $('detBg').style.opacity = '0.35';
       $('detSeas').innerHTML = ''; $('detEps').innerHTML = ''; DET.seasonEls = []; DET.epEls = [];
+      DET.more = []; DET.moreEls = []; DET.mf = 0; $('detMoreI').innerHTML = ''; cls($('detMore'), 'hide', true);
+      if (it.k === 'movie') { detMore(it); }
       detButtons();
       var mine = it;
       var done = function (inf) {
@@ -939,7 +951,7 @@
       if (DET.zone === 'btns') {
         if (k === KEY.L) { DET.bf = Math.max(0, DET.bf - 1); }
         else if (k === KEY.R) { DET.bf = Math.min(DET.btns.length - 1, DET.bf + 1); }
-        else if (k === KEY.D) { if (hasS) { DET.zone = 'seas'; } else if (hasE) { DET.zone = 'eps'; } }
+        else if (k === KEY.D) { if (hasS) { DET.zone = 'seas'; } else if (hasE) { DET.zone = 'eps'; } else if (DET.moreEls.length) { DET.zone = 'more'; } }
         else if (k === KEY.OK) { if (DET.btns[DET.bf]) { DET.btns[DET.bf]._po(); } return; }
       } else if (DET.zone === 'seas') {
         if (k === KEY.L && DET.sf > 0) { DET.sf--; detSeasonPick(); }
@@ -947,6 +959,11 @@
         else if (k === KEY.U) { DET.zone = 'btns'; }
         else if (k === KEY.D && hasE) { DET.zone = 'eps'; }
         else if (k === KEY.OK && hasE) { DET.zone = 'eps'; }
+      } else if (DET.zone === 'more') {
+        if (k === KEY.L && DET.mf > 0) { DET.mf--; }
+        else if (k === KEY.R && DET.mf < DET.moreEls.length - 1) { DET.mf++; }
+        else if (k === KEY.U) { DET.zone = 'btns'; }
+        else if (k === KEY.OK) { var m = DET.more[DET.mf]; if (m) { openDetail(m); } return; }
       } else if (DET.zone === 'eps') {
         if (k === KEY.L && DET.ef > 0) { DET.ef--; }
         else if (k === KEY.R && DET.ef < DET.epEls.length - 1) { DET.ef++; }
@@ -1019,11 +1036,38 @@
     }
     detPaint();
   }
+  /* películas: debajo de la ficha, más títulos de la misma categoría (llena el espacio vacío) */
+  function detMore(it) {
+    var mine = it;
+    cats('movie', function (e, cl) {
+      var name = ''; for (var i = 0; i < cl.length; i++) { if (cl[i].id === it.cat) { name = cl[i].name; } }
+      items('movie', it.cat, function (e2, list) {
+        if (DET.it !== mine) { return; }
+        var o = [];
+        for (var j = 0; j < list.length && o.length < 24; j++) { if (list[j].id !== it.id) { o.push(list[j]); } }
+        if (!o.length) { return; }
+        DET.more = o; DET.moreEls = [];
+        $('detMoreT').innerHTML = name ? 'Más de ' + esc(name) : 'Más títulos';
+        var box = $('detMoreI'); box.innerHTML = '';
+        for (j = 0; j < o.length; j++) {
+          (function (j) {
+            var c = cardFor(o[j]);
+            pointable(c, function () { DET.zone = 'more'; DET.mf = j; detPaint(true); }, function () { openDetail(DET.more[j]); });
+            box.appendChild(c); DET.moreEls.push(c); if (j < 14) { cardImg(c); }
+          }(j));
+        }
+        for (j = 14; j < DET.moreEls.length; j++) { cardImg(DET.moreEls[j]); }
+        cls($('detMore'), 'hide', false); detPaint();
+      });
+    });
+  }
   function detPaint(fromPtr) {
     var i;
     for (i = 0; i < DET.btns.length; i++) { cls(DET.btns[i], 'f', DET.zone === 'btns' && i === DET.bf); }
     for (i = 0; i < DET.seasonEls.length; i++) { cls(DET.seasonEls[i], 'sel', i === DET.sf); cls(DET.seasonEls[i], 'f', DET.zone === 'seas' && i === DET.sf); }
     for (i = 0; i < DET.epEls.length; i++) { cls(DET.epEls[i], 'f', DET.zone === 'eps' && i === DET.ef); }
+    for (i = 0; i < DET.moreEls.length; i++) { cls(DET.moreEls[i], 'f', DET.zone === 'more' && i === DET.mf); }
+    if (!fromPtr && DET.moreEls.length) { tf($('detMoreI'), -Math.max(0, Math.min(DET.mf - 3, DET.moreEls.length - 9)) * 9.3 * rem(), 0); }
     if (!fromPtr) { tf($('detEps'), -Math.max(0, DET.ef - 2) * 17.9 * rem(), 0); }
   }
 
@@ -1489,6 +1533,10 @@
   LOGIN.enter = function (arg) {
     LOGIN.canBack = !!(arg && arg.back) && !!acct;
     var b = $('lgBox');
+    var q = $('lgQr');
+    if (!q) { q = el('div', ''); q.id = 'lgQr'; LOGIN.el.appendChild(q); }
+    q.innerHTML = '<div id="lgQrT">Usa tu celular</div><canvas id="lgQrC" width="360" height="360"></canvas>' +
+      '<div class="lgQrH">1. Escanea el código con la cámara del celular.</div><div class="lgQrH">2. Escribe tu lista y toca «Enviar a la TV».</div><div id="lgQrS"></div>';
     b.innerHTML = '<div id="lgLogo">YarcoTV</div><div id="lgSub">Ingresa los datos de tu lista IPTV (Xtream). También puedes pegar en «Servidor» el enlace completo get.php?username=…&amp;password=…</div>' +
       '<input class="inp" id="lgH" placeholder="Servidor (ej. http://servidor.com:80)" autocomplete="off">' +
       '<input class="inp" id="lgU" placeholder="Usuario" autocomplete="off">' +
@@ -1509,13 +1557,72 @@
       }(LOGIN.items[i], i));
     }
     LOGIN.f = 0; lgPaint();
+    qrStart();
   };
+  LOGIN.leave = function () { qrStop(); };
+
+  /* ---------- poner la lista desde el celular (código QR) ----------
+     La TV muestra un QR con una página para el celular. El celular cifra los datos con la clave del QR
+     y los deja en un canal público de paso (ntfy.sh) con un nombre al azar; la TV los recoge y descifra. */
+  var NTFY = window.RT_NTFY || 'http://ntfy.sh';   /* http en la TV: las TVs antiguas no reconocen el certificado de ntfy.sh; el contenido va cifrado */
+  var PHONE = window.RT_PHONE || 'https://raw.githack.com/rissolay1/yarcotv/main/web/lista.html';
+  var QRS = { t: 0 };
+  function rnd(n) { var c = 'abcdefghijkmnpqrstuvwxyz23456789', s = ''; for (var i = 0; i < n; i++) { s += c.charAt(Math.floor(Math.random() * c.length)); } return s; }
+  function imul(a, b) { var ah = (a >>> 16) & 65535, al = a & 65535, bh = (b >>> 16) & 65535, bl = b & 65535; return ((al * bl) + (((ah * bl + al * bh) << 16) >>> 0)) | 0; }
+  function keyStream(key, n) {
+    var s = 2166136261, i, out = [];
+    for (i = 0; i < key.length; i++) { s = imul(s ^ key.charCodeAt(i), 16777619) >>> 0; }
+    if (!s) { s = 1; }
+    for (i = 0; i < n; i++) { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; out.push(s & 255); }
+    return out;
+  }
+  function unseal(txt, key) {
+    try {
+      if (String(txt).indexOf('yv1:') !== 0) { return null; }
+      var raw = atob(String(txt).slice(4)), ks = keyStream(key, raw.length), o = '';
+      for (var i = 0; i < raw.length; i++) { o += String.fromCharCode(raw.charCodeAt(i) ^ ks[i]); }
+      return JSON.parse(decodeURIComponent(escape(o)));
+    } catch (e) { return null; }
+  }
+  function qrDraw(cv, text) {
+    var q = new RTQR(-1, 1); q.addData(text); q.make();
+    var n = q.getModuleCount(), quiet = 3, tot = n + quiet * 2, px = Math.floor(cv.width / tot), off = Math.floor((cv.width - px * tot) / 2), g = cv.getContext('2d');
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#000000';
+    for (var r = 0; r < n; r++) { for (var c = 0; c < n; c++) { if (q.isDark(r, c)) { g.fillRect(off + (c + quiet) * px, off + (r + quiet) * px, px, px); } } }
+  }
+  function qrStart() {
+    qrStop();
+    var box = $('lgQr'); if (!box || typeof RTQR === 'undefined') { if (box) { box.style.display = 'none'; } return; }
+    QRS.topic = 'yarcotv-' + rnd(20); QRS.key = rnd(20); QRS.since = Math.floor(now() / 1000) - 10; QRS.busy = false;
+    var url = PHONE + '#t=' + QRS.topic + '&k=' + QRS.key + (window.RT_NTFY ? '&n=' + encodeURIComponent(NTFY) : '');
+    try { qrDraw($('lgQrC'), url); } catch (e) { box.style.display = 'none'; return; }
+    $('lgQrS').innerHTML = 'Esperando los datos del celular…';
+    var mine = QRS.topic;
+    QRS.t = setInterval(function () {
+      if (QRS.busy || QRS.topic !== mine) { return; }
+      QRS.busy = true;
+      http(NTFY + '/' + mine + '/json?poll=1&since=' + QRS.since, 10000, function (t) {
+        QRS.busy = false;
+        var lines = String(t || '').split(/\r?\n/), j, m, a;
+        for (j = 0; j < lines.length; j++) {
+          try { m = JSON.parse(lines[j]); } catch (e) { continue; }
+          if (!m || m.event !== 'message') { continue; }
+          a = unseal(m.message, QRS.key);
+          if (a && a.host && a.user && a.pass && QRS.topic === mine) {
+            qrStop(); $('lgQrS').innerHTML = 'Datos recibidos. Conectando…';
+            $('lgH').value = a.host; $('lgU').value = a.user; $('lgP').value = a.pass; lgGo(); return;
+          }
+        }
+      }, function () { QRS.busy = false; });
+    }, 3000);
+  }
+  function qrStop() { clearInterval(QRS.t); QRS.t = 0; QRS.topic = ''; }
   function lgParse() { var a = parseAccount($('lgH').value); if (a) { $('lgH').value = a.host; $('lgU').value = a.user; $('lgP').value = a.pass; } }
   function lgPaint() { for (var i = 0; i < LOGIN.items.length; i++) { cls(LOGIN.items[i], 'f', i === LOGIN.f); } }
   function lgGo() {
     lgParse();
     var a = { host: normHost($('lgH').value), user: cleanName($('lgU').value), pass: cleanName($('lgP').value) };
-    if (!a.host || !a.user || !a.pass) { $('lgMsg').innerHTML = 'Completa servidor, usuario y contraseña.'; return; }
+    if (!a.host || !a.user || !a.pass) { $('lgMsg').innerHTML = 'Completa servidor, usuario y contraseña, o usa el código QR con tu celular.'; return; }
     $('lgMsg').innerHTML = 'Conectando…';
     login(a, function () { resetViews(); showScreen(MAIN); openView(0); }, function (e) { $('lgMsg').innerHTML = esc(e); });
   }
@@ -1549,12 +1656,53 @@
     (function next() {
       if (i >= files.length) {
         if (!pkg['app.js'] || pkg['app.js'].length < 2000) { toast('La descarga llegó incompleta. Intenta otra vez.'); return; }
-        store.set('rt_upd', { ver: lv, files: pkg, at: now() }); store.set('rt_upd_new', lv);
+        store.set('rt_upd', { ver: lv, files: pkg, at: now() }); store.set('rt_upd_new', lv); store.del('rt_fab_on');
         toast('Listo. Reiniciando YarcoTV…'); setTimeout(function () { location.reload(); }, 1200); return;
       }
       var f = files[i++];
       http(UPD + f + bust, 45000, function (t) { pkg[f] = t; next(); }, function () { toast('No se pudo descargar la actualización.'); });
     }());
+  }
+
+  /* ================= versión de fábrica ================= */
+  var FAB_FILES = ['body.html', 'app.css', 'qr.js', 'app.js'];
+  function fabSaved() { var f = store.get('rt_fab', null); return f && f.ver === FAB_VER && f.files && f.files['app.js'] ? f : null; }
+  /* la primera vez que corre la versión de fábrica, se guarda una copia completa en la TV */
+  function fabSnapshot() {
+    if (VERSION !== FAB_VER || fabSaved()) { return; }
+    var up = store.get('rt_upd', null);
+    if (window.RT_REMOTE && up && up.ver === FAB_VER && up.files) { store.set('rt_fab', { ver: FAB_VER, files: up.files, at: now() }); return; }
+    if (window.RT_REMOTE) { return; }
+    var pkg = {}, i = 0;
+    (function next() {
+      if (i >= FAB_FILES.length) { store.set('rt_fab', { ver: FAB_VER, files: pkg, at: now() }); return; }
+      var f = FAB_FILES[i++];
+      http(f, 8000, function (t) { pkg[f] = t; next(); }, function () {});
+    }());
+  }
+  function fabUse(files) {
+    if (files) { store.set('rt_fab', { ver: FAB_VER, files: files, at: now() }); }
+    store.set('rt_fab_on', true); store.set('rt_fab_bundled', window.RT_BUNDLED || '');
+    store.del('rt_upd');
+    toast('Volviendo a la versión de fábrica ' + FAB_VER + '…'); setTimeout(function () { location.reload(); }, 1200);
+  }
+  function fabRestore() {
+    if (fabSaved()) { fabUse(null); return; }
+    /* sin copia en la TV: se baja desde GitHub (etiqueta fija que nunca cambia) */
+    toast('Descargando la versión de fábrica…', 60000);
+    var pkg = {}, i = 0;
+    (function next() {
+      if (i >= FAB_FILES.length) { if (pkg['app.js'] && pkg['app.js'].length > 2000) { fabUse(pkg); } else { toast('La descarga llegó incompleta. Intenta otra vez.'); } return; }
+      var f = FAB_FILES[i++];
+      http(FAB_URL + f, 45000, function (t) { pkg[f] = t; next(); }, function () { toast('No se pudo descargar la versión de fábrica. Revisa el internet de la TV.'); });
+    }());
+  }
+  function fabMenu() {
+    var on = !!window.RT_FAB || (VERSION === FAB_VER);
+    pop('Versión de fábrica: ' + FAB_VER,
+      on ? 'Ya estás usando la versión de fábrica. Si una actualización futura falla, vuelve aquí para regresar a ella.' :
+        'Estás en la versión ' + VERSION + '. Si algo anda mal, puedes volver a la ' + FAB_VER + '. Tus listas, «Mi lista» y lo que estabas viendo se conservan.',
+      on ? [{ t: 'Cerrar' }] : [{ t: 'Volver a la versión ' + FAB_VER, ok: fabRestore }, { t: 'Cancelar' }], { f: on ? 0 : 1 });
   }
 
   /* ================= arranque ================= */
@@ -1586,7 +1734,8 @@
       '<div id="vFav" class="view"></div><div id="vSearch" class="view"></div><div id="vSet" class="view"></div>' +
       '<div id="nav"><div id="navLogo">YARCOTV</div><div id="navItems"></div><div id="navAcct" class="ell"></div></div></div>' +
       '<div id="det" class="scr"><div id="detBg"></div><div id="detShade"></div><div id="detPo"></div><div id="detTx"><div id="detTitle"></div><div id="detMeta"></div><div id="detPlot"></div><div id="detCast"></div></div>' +
-      '<div id="detBtns"></div><div id="detSeas"></div><div id="detEpsW"><div id="detEps"></div></div></div>' +
+      '<div id="detBtns"></div><div id="detSeas"></div><div id="detEpsW"><div id="detEps"></div></div>' +
+      '<div id="detMore" class="hide"><div id="detMoreT"></div><div id="detMoreS"><div id="detMoreI"></div></div></div></div>' +
       '<div id="pl" class="scr"><div id="vbox"></div><div id="plSpin"><div class="spn"></div><div id="plSpinTx"></div></div>' +
       '<div id="hud"><div id="hudTop"><div id="hudT"></div><div id="hudS"></div></div><div id="hudBot"><div id="bar"><div id="barB"></div><div id="barF"></div><div id="barK"></div><div id="barTip"></div></div>' +
       '<div id="hudT1"></div><div id="hudT2"></div><div id="hudBtns"></div></div></div><div id="subBox"></div><div id="plMsg"></div></div>' +
@@ -1605,7 +1754,7 @@
     if (!accts.length) { ready(); showScreen(LOGIN, {}); return; }
     var lastKey = store.get('v4_cur', ''), first = accts[0];
     for (var i = 0; i < accts.length; i++) { if (srcKey(accts[i]) === lastKey) { first = accts[i]; } }
-    login(first, function () { store.set('v4_cur', SRC); ready(); showScreen(MAIN); openView(0); setTimeout(function () { checkUpdate(false); }, 8000); },
+    login(first, function () { store.set('v4_cur', SRC); ready(); showScreen(MAIN); openView(0); setTimeout(function () { checkUpdate(false); }, 8000); setTimeout(fabSnapshot, 12000); },
       function (e) { ready(); showScreen(LOGIN, {}); $('lgMsg').innerHTML = esc(e); $('lgH').value = first.host; $('lgU').value = first.user; $('lgP').value = first.pass; });
   }
   var _login = login;

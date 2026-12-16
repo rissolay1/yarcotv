@@ -1,5 +1,5 @@
 {
   "version": "1.0.0",
-  "latest": "4.1.1",
-  "notas": "La app declara los permisos de medios de la TV (media.operation y media.query) para leer y cambiar idiomas y subtítulos en los webOS más nuevos."
+  "latest": "4.1.2",
+  "notas": "Versión de fábrica guardada en Ajustes, código QR para poner la lista desde el celular, ficha de películas con «Más de…» y los íconos de Capítulos y Desde el inicio corregidos."
 }
