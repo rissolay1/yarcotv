@@ -462,7 +462,23 @@
     if (i == null) { toast('Subtítulos desactivados'); return; }
     if (x.how === 'html') { try { t[x.k].mode = 'showing'; } catch (e2) {} }
     else if (x.how === 'ext') { subUse(x.k); }
-    else if (PL.mid) { luna('luna://com.webos.media/setSubtitleEnable', { enable: true, mediaId: PL.mid }); luna('luna://com.webos.media/selectTrack', { type: 'text', index: x.k, mediaId: PL.mid }); }
+    else if (PL.mid) {
+      /* primero se elige la pista y después se encienden; luego un pequeño movimiento para que la TV
+         los dibuje (igual que con el audio). Se muestra lo que respondió la TV para saber qué pasa. */
+      var mid = PL.mid, said = [];
+      /* si la TV no contesta en 1,5 s se sigue igual */
+      var ask = function (uri, prm, cb) { var ok = false, tm = setTimeout(function () { if (!ok) { ok = true; cb(null); } }, 1500); luna(uri, prm, function (r) { if (!ok) { ok = true; clearTimeout(tm); cb(r); } }); };
+      ask('luna://com.webos.media/selectTrack', { type: 'text', index: x.k, mediaId: mid }, function (r1) {
+        said.push(r1);
+        ask('luna://com.webos.media/setSubtitleEnable', { enable: true, mediaId: mid }, function (r2) {
+          said.push(r2);
+          var c = V ? V.currentTime : 0; setTimeout(function () { try { if (V && PL && PL.mid === mid) { V.currentTime = Math.max(0, c - 0.5); } } catch (e3) {} }, 300);
+          var bad = null; for (var q = 0; q < said.length; q++) { if (said[q] && said[q].returnValue === false) { bad = said[q]; } }
+          toast(bad ? 'La TV no activó «' + x.n + '»: ' + (bad.errorText || bad.errorCode || 'sin respuesta') : 'Subtítulos: ' + x.n, bad ? 8000 : 3500);
+        });
+      });
+      return;
+    }
     toast('Subtítulos: ' + x.n);
   }
   /* otro enlace (por ejemplo, el mismo título en otro idioma): se guarda el minuto y se retoma al cargar */

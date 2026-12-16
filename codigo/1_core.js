@@ -4,7 +4,7 @@
    el video carga; los idiomas se piden cuando el video ya avanza. */
 (function () {
   'use strict';
-  var VERSION = '4.1.3';
+  var VERSION = '4.1.4';
   /* versión de fábrica: a la que se puede volver desde Ajustes si una actualización futura falla */
   var FAB_VER = '4.1.2';
   var FAB_URL = window.RT_FABURL || 'https://raw.githubusercontent.com/rissolay1/yarcotv/fabrica-' + FAB_VER + '/app/';
@@ -16,8 +16,11 @@
   function $(id) { return document.getElementById(id); }
   /* íconos dibujados con CSS: la letra de las TVs LG antiguas no trae ☰ ↺ ⓘ ✓ y salían como cuadritos */
   var ICONS = { '\u2630': 'ic-list', '\u21BA': 'ic-redo', '\u24D8': 'ic-info', '\u2713': 'ic-check', '\uFF0B': 'ic-plus' };
+  /* «Desde el inicio»: flecha circular con un triángulo de reproducir, dibujada en SVG */
+  var SVG_REDO = '<svg class="svgi" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 4.5V1.6L7.4 5.8 12 10V7a5.6 5.6 0 1 1-5.6 5.6H4A8 8 0 1 0 12 4.5z"/>' +
+    '<path fill="currentColor" d="M10.4 9.9v5.4l4.4-2.7z"/></svg>';
   function icons(html) {
-    return String(html).replace(/[\u2630\u21BA\u24D8\u2713\uFF0B]/g, function (c) { return '<i class="ico ' + ICONS[c] + '"></i>'; });
+    return String(html).replace(/[\u2630\u21BA\u24D8\u2713\uFF0B]/g, function (c) { return c === '\u21BA' ? SVG_REDO : '<i class="ico ' + ICONS[c] + '"></i>'; });
   }
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) { e.className = cls; } if (html != null) { e.innerHTML = icons(html); } return e; }
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }

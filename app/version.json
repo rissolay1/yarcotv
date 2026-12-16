@@ -1,5 +1,5 @@
 {
   "version": "1.0.0",
-  "latest": "4.1.3",
-  "notas": "Subtítulos: el menú muestra los idiomas que trae cada película o capítulo (Español, Inglés…) aunque la TV no los informe, y la opción de desactivarlos."
+  "latest": "4.1.4",
+  "notas": "Ícono nuevo de «Desde el inicio». Subtítulos: se eligen y se encienden en el orden que pide la TV y, si la TV no los activa, la app muestra su respuesta."
 }
