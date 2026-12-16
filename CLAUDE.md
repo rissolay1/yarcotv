@@ -240,3 +240,8 @@ git -c push.negotiate=true push -q origin HEAD:main
 ```
 
 La TV ofrece la versión nueva en «Buscar actualizaciones». La rama `fabrica-4.1.2` no se toca.
+
+## 4.2.4 (2026-12-16): Modo Fluido solo en webOS 2.0
+- Pedido del usuario: películas normales como la 4.2.1; Modo Fluido (servicio + FFmpeg `-c copy -sn -ss`, MPEG-TS) SOLO para 4K en esWebOS2 y con botón manual; FFmpeg se mata al salir (`destruirReproductor` → `/flstop`; `PLS.leave` → se cancela la suscripción).
+- La 4.2.3 (apertura con `mediaOption` `playTime.start`) hizo que la TV mostrara subtítulos del MKV: NO volver a usarla.
+- `servicio/ffmpeg` no está en git: copiarlo del instalador 3.0.5/4.2.4 antes de `codigo/pack.sh`.

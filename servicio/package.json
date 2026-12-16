@@ -1,0 +1,6 @@
+{
+  "name": "com.yarcotv.app.service",
+  "version": "9.0.0",
+  "description": "YarcoTV - Modo Fluido (webOS 2.0)",
+  "main": "service.js"
+}

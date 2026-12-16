@@ -1,5 +1,5 @@
 {
   "version": "1.0.0",
-  "latest": "4.2.3",
-  "notas": "webOS 2.0: las películas 4K ahora continúan y adelantan abriendo el video directo en el minuto pedido (sin volver a 0:00). En los MKV se tapan los subtítulos que la TV dibuja sola (opción «Tapar subtítulos de la TV»)."
+  "latest": "4.2.4",
+  "notas": "webOS 2.0: las películas vuelven a abrir como en la 4.2.1. Las 4K usan el Modo Fluido (copia directa, sin subtítulos del archivo): adelantar y «Continuar viendo» ya no vuelven a 0:00. Botón «Modo Fluido» en el reproductor para cualquier película. Requiere instalar el .ipk (trae el servicio)."
 }
