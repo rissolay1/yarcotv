@@ -1,5 +1,5 @@
 {
   "version": "1.0.0",
-  "latest": "4.1.6",
-  "notas": "Subtítulos en línea: si el video no trae, la app los busca en OpenSubtitles (español e inglés) con tu clave gratuita; también revisa las pistas que la TV anuncia tarde y permite adelantar o atrasar 0.5 s. Carátulas: el zoom ya no se corta en filas, «Más de…» ni en la cuadrícula."
+  "latest": "4.1.7",
+  "notas": "Subtítulos de texto dentro de los MKV (SRT, ASS): ahora aparecen con su idioma en Audio y subtítulos y se muestran sincronizados. Se quitó la búsqueda en OpenSubtitles."
 }

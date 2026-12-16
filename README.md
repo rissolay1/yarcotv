@@ -2,7 +2,7 @@
 
 App para televisores LG con webOS (webOS 2 y 3, modelos 2015–2016, y más nuevos) que reproduce tu propia lista IPTV (cuenta Xtream): TV en vivo, películas y series, con un diseño al estilo de las apps de streaming.
 
-Versión actual: **4.1.6** (instalador `instalador/YarcoTV_4.1.6.ipk`)
+Versión actual: **4.1.7** (instalador `instalador/YarcoTV_4.1.7.ipk`)
 
 ## Cómo reproduce
 
@@ -35,7 +35,7 @@ Desde la 4.0 la app se hizo de nuevo y reproduce igual que las apps IPTV comunes
 
 ## Instalar
 
-1. Descarga `instalador/YarcoTV_4.1.6.ipk` e instálalo en modo desarrollador (webOS Dev Manager o `ares-install`).
+1. Descarga `instalador/YarcoTV_4.1.7.ipk` e instálalo en modo desarrollador (webOS Dev Manager o `ares-install`).
 2. Si ya tienes una versión 3.x, la app ofrece la 4.0 sola al abrirla («Instalar ahora»).
 
 La app no trae ninguna cuenta ni lista: cada usuario usa la suya.

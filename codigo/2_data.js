@@ -94,7 +94,7 @@
       var r = { plot: i.plot || i.description || '', year: String(i.releasedate || i.release_date || '').slice(0, 4), genre: i.genre || '',
         dur: i.duration || '', cast: i.cast || i.actors || '', director: i.director || '', rating: i.rating || it.rating || '',
         back: (i.backdrop_path && i.backdrop_path[0]) || '', poster: i.movie_image || i.cover_big || '', ext: m.container_extension || it.ext,
-        subs: extSubs(i.subtitles || i.subtitle || m.subtitles), tmdb: String(i.tmdb_id || i.tmdb || ''), oname: i.o_name || i.name || '' };
+        subs: extSubs(i.subtitles || i.subtitle || m.subtitles) };
       INFO[k] = r; cb(r);
     }, function () { cb({ plot: '', back: '', poster: '' }); });
   }
@@ -121,7 +121,7 @@
           e = eps[s][j]; n = +e.episode_num || j + 1;
           list.push({ k: 'ep', id: String(e.id), ext: e.container_extension || 'mp4', season: +s || 0, num: n,
             name: cleanName(e.title) || ('Episodio ' + n), plot: (e.info && e.info.plot) || '', img: (e.info && (e.info.movie_image || e.info.cover_big)) || '',
-            dur: (e.info && e.info.duration) || '', sid: it.id, sname: it.name, simg: it.img, tmdb: String((e.info && e.info.tmdb_id) || '') });
+            dur: (e.info && e.info.duration) || '', sid: it.id, sname: it.name, simg: it.img });
         }
         list.sort(function (a, b) { return a.num - b.num; });
         seasons.push({ n: +s || 0, eps: list });
@@ -129,7 +129,7 @@
       seasons.sort(function (a, b) { return a.n - b.n; });
       var r = { plot: i.plot || it.plot || '', year: String(i.releaseDate || i.release_date || it.year || '').slice(0, 4), genre: i.genre || '',
         cast: i.cast || '', director: i.director || '', rating: i.rating || it.rating || '', back: (i.backdrop_path && i.backdrop_path[0]) || '',
-        poster: i.cover || it.img, seasons: seasons, tmdb: String(i.tmdb || i.tmdb_id || ''), oname: i.name || '' };
+        poster: i.cover || it.img, seasons: seasons };
       INFO[k] = r; cb(r);
     }, function () { cb({ plot: '', seasons: [], back: '', poster: it.img }); });
   }
@@ -226,44 +226,60 @@
     var out = [];
     ebmlEach(s, a, Math.min(s.length, a + n), function (id, st, sz) {
       if (id !== 0xAE) { return; }
-      var t = { type: 0, lang: '', name: '', forced: false, codec: '' };
+      var t = { type: 0, num: 0, lang: '', name: '', forced: false, codec: '', comp: null };
       ebmlEach(s, st, st + sz, function (id2, s2, z2) {
         if (id2 === 0x83) { t.type = ebmlUint(s, s2, z2); }
+        else if (id2 === 0xD7) { t.num = ebmlUint(s, s2, z2); }
         else if (id2 === 0x86) { t.codec = ebmlStr(s, s2, z2); }
         else if (id2 === 0x22B59C) { t.lang = t.lang || ebmlStr(s, s2, z2); }
         else if (id2 === 0x22B59D) { t.lang = ebmlStr(s, s2, z2); }
         else if (id2 === 0x536E) { t.name = utf8(s.substr(s2, z2)).replace(/\0+$/, ''); }
         else if (id2 === 0x55AA) { t.forced = ebmlUint(s, s2, z2) === 1; }
+        else if (id2 === 0x6D80) {   /* ContentEncodings: compresión zlib (0) o de cabecera (3) */
+          ebmlEach(s, s2, s2 + z2, function (id3, s3, z3) {
+            if (id3 !== 0x6240) { return; }
+            ebmlEach(s, s3, s3 + z3, function (id4, s4, z4) {
+              if (id4 !== 0x5034) { return; }
+              t.comp = { algo: 0, set: '' };
+              ebmlEach(s, s4, s4 + z4, function (id5, s5, z5) { if (id5 === 0x4254) { t.comp.algo = ebmlUint(s, s5, z5); } if (id5 === 0x4255) { t.comp.set = bytes(s.substr(s5, z5)); } });
+            });
+          });
+        }
       });
-      if (t.type === 17) { out.push({ lang: t.lang || 'eng', name: t.name, forced: t.forced, codec: t.codec, fmt: 'mkv' }); }
+      if (t.type === 17) { out.push({ lang: t.lang || 'eng', name: t.name, forced: t.forced, codec: t.codec, fmt: 'mkv', num: t.num, comp: t.comp }); }
     });
     return out;
   }
+  /* cabecera del MKV: dónde empieza el segmento, escala de tiempo, dónde están Tracks, Cues y el primer Cluster */
   function mkvProbe(url, s, cb) {
-    var segStart = -1, tracks = null, tracksPos = -1;
+    var mk = { seg: -1, ts: 1000000, cues: -1, c1: -1 }, tracks = null, tracksPos = -1;
     ebmlEach(s, 0, s.length, function (id, st, sz) {
       if (id !== 0x18538067) { return; }
-      segStart = st;
+      mk.seg = st;
       ebmlEach(s, st, s.length, function (id2, s2, z2) {
-        if (id2 === 0x1654AE6B) { tracks = mkvTracks(s, s2, z2); return false; }
-        if (id2 === 0x114D9B74) {
+        if (id2 === 0x1654AE6B) { tracks = mkvTracks(s, s2, z2); }
+        else if (id2 === 0x1549A966) { ebmlEach(s, s2, s2 + z2, function (id3, s3, z3) { if (id3 === 0x2AD7B1) { mk.ts = ebmlUint(s, s3, z3) || 1000000; } }); }
+        else if (id2 === 0x114D9B74) {
           ebmlEach(s, s2, s2 + z2, function (id3, s3, z3) {
             if (id3 !== 0x4DBB) { return; }
             var sid = 0, pos = -1;
             ebmlEach(s, s3, s3 + z3, function (id4, s4, z4) { if (id4 === 0x53AB) { sid = ebmlUint(s, s4, z4); } if (id4 === 0x53AC) { pos = ebmlUint(s, s4, z4); } });
             if (sid === 0x1654AE6B) { tracksPos = pos; }
+            if (sid === 0x1C53BB6B) { mk.cues = pos; }
           });
         }
-        if (id2 === 0x1F43B675) { return false; }
+        else if (id2 === 0x1C53BB6B && mk.cues < 0) { mk.cues = s2 - mk.seg - 1; }   /* Cues al principio (raro) */
+        if (id2 === 0x1F43B675) { mk.c1 = s2 - mk.seg; return false; }
       });
       return false;
     });
-    if (tracks) { cb(tracks); return; }
-    if (segStart >= 0 && tracksPos >= 0) {
-      rangeGet(url, segStart + tracksPos, 262144, function (t) {
+    function done(r) { if (r) { r.mk = mk; } cb(r); }
+    if (tracks) { done(tracks); return; }
+    if (mk.seg >= 0 && tracksPos >= 0) {
+      rangeGet(url, mk.seg + tracksPos, 262144, function (t) {
         var r = null;
         if (t) { ebmlEach(t, 0, t.length, function (id, st, sz) { if (id === 0x1654AE6B) { r = mkvTracks(t, st, sz); } return false; }); }
-        cb(r);
+        done(r);
       });
       return;
     }
@@ -365,19 +381,14 @@
       function fin(r) {
         if (gen !== PGEN) { cb(null); return; }   /* cancelado: no se guarda nada */
         var slim = null, i;
-        if (r) { slim = []; for (i = 0; i < r.length; i++) { slim.push({ lang: r[i].lang, name: r[i].name, forced: r[i].forced, codec: r[i].codec || '', fmt: r[i].fmt || '' }); if (r[i].samples) { SPTAB[k + '#' + i] = r[i].samples; } } }
+        if (r) { slim = []; for (i = 0; i < r.length; i++) { slim.push({ lang: r[i].lang, name: r[i].name, forced: r[i].forced, codec: r[i].codec || '', fmt: r[i].fmt || '', num: r[i].num || 0, comp: r[i].comp || null }); if (r[i].samples) { SPTAB[k + '#' + i] = r[i].samples; } } }
+        if (r && r.mk) { r.mk.total = total || 0; store.set(k + '_mk', r.mk); }
         SPROBE[k] = slim; if (slim) { store.set(k, slim); } cb(slim);
       }
       if (!s || s.length < 16) { fin(null); return; }
-      var go = function () {
-        if (u32(s, 0) === 0x1A45DFA3) { mkvProbe(url, s, fin); return; }
-        if (s.substr(4, 4) === 'ftyp' || s.substr(4, 4) === 'moov') { mp4Probe(url, s, total, fin); return; }
-        fin(null);
-      };
-      /* huella del archivo para OpenSubtitles (64 KB del inicio + 64 KB del final): encuentra subtítulos ya sincronizados */
-      if (osCfg() && total > 131072 && s.length >= 65536) {
-        rangeGet(url, total - 65536, 65536, function (t) { if (t && t.length === 65536) { store.set('v4_oh_' + SRC + '_' + hKey(it), osHash(s.substr(0, 65536), t, total)); } go(); });
-      } else { go(); }
+      if (u32(s, 0) === 0x1A45DFA3) { mkvProbe(url, s, fin); return; }
+      if (s.substr(4, 4) === 'ftyp' || s.substr(4, 4) === 'moov') { mp4Probe(url, s, total, fin); return; }
+      fin(null);
     });
   }
   /* antes de abrir el video: si todavía no se leyeron sus subtítulos, se leen (máximo 3 s) */
@@ -409,135 +420,256 @@
   }
   function subsKnown(it) { var k = 'v4_sp_' + SRC + '_' + hKey(it); return SPROBE[k] !== undefined ? SPROBE[k] : store.get(k, null); }
 
-  /* ================= subtítulos en línea (OpenSubtitles.com, con la clave del usuario guardada solo en la TV) ================= */
-  var OS = { api: window.RT_OSAPI || 'https://api.opensubtitles.com/api/v1', tok: null, files: {} };
-  function osCfg() { var c = store.get('v4_os', null); return c && c.key ? c : null; }
-  /* huella oficial de OpenSubtitles: tamaño + suma de palabras de 64 bits del inicio y del final (sumas de 16 en 16 bits) */
-  function osHash(head, tail, size) {
-    var L = [size % 65536, Math.floor(size / 65536) % 65536, Math.floor(size / 4294967296) % 65536, Math.floor(size / 281474976710656) % 65536];
-    function add(x) {
-      for (var i = 0; i + 8 <= x.length; i += 8) {
-        var c = 0;
-        for (var j = 0; j < 4; j++) { c += L[j] + (B(x, i + 2 * j) | (B(x, i + 2 * j + 1) << 8)); L[j] = c & 65535; c = c >>> 16; }
-      }
+
+  /* ================= subtítulos de texto dentro de un MKV (S_TEXT/UTF8, ASS, SSA, WEBVTT) =================
+     La TV no los expone (textTracks vacío) y bloquea setSubtitleEnable, así que la app los lee del archivo:
+     1) con el índice Cues del MKV (mkvmerge y ffmpeg indexan cada subtítulo): se baja solo cada bloque de texto;
+     2) si el archivo no indexa los subtítulos: se lee por trozos de 1 MB desde cerca del minuto actual y se
+        guardan solo los bloques de la pista elegida (más pesado, pero funciona). */
+  function mkvTextCodec(c) { return /^S_TEXT\/(UTF8|ASS|SSA|WEBVTT|ASCII)$/i.test(c || '') || c === 'S_TEXT' || !c; }
+  /* zlib (mkvmerge antiguo comprime los subtítulos): inflado mínimo según RFC 1950/1951 */
+  var LB = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258],
+    LX = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0],
+    DB = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577],
+    DX = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13],
+    CLO = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+  function inflate(src) {
+    var out = [], pos = 0, bb = 0, bc = 0, i;
+    function bit() { if (!bc) { if (pos >= src.length) { throw new Error('fin'); } bb = src[pos++]; bc = 8; } var b = bb & 1; bb >>>= 1; bc--; return b; }
+    function bits(n) { var v = 0; for (var k = 0; k < n; k++) { v |= bit() << k; } return v; }
+    function huff(len, n) {
+      var cnt = [], off = [], sym = [], k;
+      for (k = 0; k < 16; k++) { cnt[k] = 0; }
+      for (k = 0; k < n; k++) { cnt[len[k]]++; }
+      cnt[0] = 0; off[1] = 0;
+      for (k = 1; k < 15; k++) { off[k + 1] = off[k] + cnt[k]; }
+      for (k = 0; k < n; k++) { if (len[k]) { sym[off[len[k]]++] = k; } }
+      return { c: cnt, s: sym };
     }
-    add(head); add(tail);
-    var h = ''; for (var j = 3; j >= 0; j--) { h += ('000' + L[j].toString(16)).slice(-4); }
-    return h;
+    function dec(h) {
+      var code = 0, first = 0, idx = 0;
+      for (var l = 1; l < 16; l++) { code |= bit(); var c = h.c[l]; if (code - c < first) { return h.s[idx + (code - first)]; } idx += c; first = (first + c) << 1; code <<= 1; }
+      throw new Error('código');
+    }
+    var last, type, lit, dist, L;
+    do {
+      last = bit(); type = bits(2);
+      if (type === 0) {
+        bc = 0; var n = src[pos] | (src[pos + 1] << 8); pos += 4;
+        for (i = 0; i < n; i++) { out.push(src[pos++]); }
+        continue;
+      }
+      if (type === 1) {
+        L = []; for (i = 0; i < 288; i++) { L[i] = i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8; }
+        lit = huff(L, 288); L = []; for (i = 0; i < 30; i++) { L[i] = 5; } dist = huff(L, 30);
+      } else if (type === 2) {
+        var hl = bits(5) + 257, hd = bits(5) + 1, hc = bits(4) + 4, cl = [];
+        for (i = 0; i < 19; i++) { cl[i] = 0; }
+        for (i = 0; i < hc; i++) { cl[CLO[i]] = bits(3); }
+        var ch = huff(cl, 19); L = [];
+        while (L.length < hl + hd) {
+          var sy = dec(ch);
+          if (sy < 16) { L.push(sy); }
+          else if (sy === 16) { var pv = L[L.length - 1], r = 3 + bits(2); while (r--) { L.push(pv); } }
+          else { var z = sy === 17 ? 3 + bits(3) : 11 + bits(7); while (z--) { L.push(0); } }
+        }
+        lit = huff(L.slice(0, hl), hl); dist = huff(L.slice(hl), hd);
+      } else { throw new Error('tipo'); }
+      for (;;) {
+        var c = dec(lit);
+        if (c < 256) { out.push(c); continue; }
+        if (c === 256) { break; }
+        c -= 257;
+        var len = LB[c] + bits(LX[c]), dc = dec(dist), d = DB[dc] + bits(DX[dc]), from = out.length - d;
+        for (i = 0; i < len; i++) { out.push(out[from + i]); }
+      }
+    } while (!last);
+    return out;
   }
-  function osErr(st, d, path) {
-    var m = String((d && (d.message || (d.errors && d.errors.join ? d.errors.join(', ') : ''))) || '');
-    if (!st) { return 'la TV no pudo conectarse con OpenSubtitles'; }
-    if (st === 401 || st === 403) { return /login|user|password|usuario/i.test(m) ? 'usuario o contraseña de OpenSubtitles incorrectos' : 'la clave (API Key) de OpenSubtitles no es válida'; }
-    if (st === 406 || (st === 429 && /download/.test(path))) { return 'se acabaron las descargas de hoy en OpenSubtitles' + (d && d.reset_time ? ' (se renuevan en ' + d.reset_time + ')' : ''); }
-    if (st === 429) { return 'OpenSubtitles pide esperar unos segundos'; }
-    return 'OpenSubtitles respondió ' + st + (m ? ': ' + m : '');
+  function unzlib(str) {
+    var a = []; for (var i = 0; i < str.length; i++) { a.push(str.charCodeAt(i) & 255); }
+    if ((a[0] & 15) === 8 && ((a[0] << 8) | a[1]) % 31 === 0) { a = a.slice(2); }   /* cabecera zlib */
+    var o = inflate(a), t = '';
+    for (i = 0; i < o.length; i++) { t += String.fromCharCode(o[i]); }
+    return t;
   }
-  function osReq(method, path, body, cb) {
-    var c = osCfg(); if (!c) { cb('falta la clave de OpenSubtitles'); return null; }
-    var x = new XMLHttpRequest(), done = false, tm;
-    function end(e, d) { if (done) { return; } done = true; clearTimeout(tm); cb(e, d); }
-    tm = setTimeout(function () { try { x.abort(); } catch (e) {} end('OpenSubtitles no respondió a tiempo'); }, 20000);
-    try {
-      x.open(method, OS.api + path, true);
-      x.setRequestHeader('Api-Key', c.key);
-      x.setRequestHeader('X-User-Agent', 'YarcoTV v' + VERSION);   /* el navegador no deja cambiar User-Agent */
-      x.setRequestHeader('Accept', 'application/json');
-      if (OS.tok) { x.setRequestHeader('Authorization', 'Bearer ' + OS.tok); }
-      if (body) { x.setRequestHeader('Content-Type', 'application/json'); }
-      x.onreadystatechange = function () {
-        if (x.readyState !== 4) { return; }
-        var d = null; try { d = JSON.parse(x.responseText); } catch (e) {}
-        if (x.status >= 200 && x.status < 300 && d) { end(null, d); } else { end(osErr(x.status, d, path), d); }
-      };
-      x.send(body ? JSON.stringify(body) : null);
-    } catch (e) { end('la TV no pudo conectarse con OpenSubtitles'); }
-    return { abort: function () { if (!done) { done = true; clearTimeout(tm); try { x.abort(); } catch (e2) {} } } };
-  }
-  /* con usuario y contraseña (opcionales) OpenSubtitles da más descargas por día */
-  function osLogin(cb) {
-    var c = osCfg();
-    if (!c || !c.user || !c.pass || OS.tok) { cb(); return; }
-    osReq('POST', '/login', { username: c.user, password: c.pass }, function (e, d) { if (!e && d && d.token) { OS.tok = d.token; } cb(e && /usuario/.test(e) ? e : null); });
-  }
-  /* título limpio para buscar: sin "LAT |", "(2024)", "4K", "[Dual]"… */
-  function cleanTitle(n) {
-    var s = String(n || ''), y = '', m;
-    s = s.replace(/^\s*[\[(]?(?:es|en|lat|latino|cast|sub|4k|hd|fhd|uhd|vip|mx|ar|us|uk|co|pe|cl)[\])]?\s*[|:\-–]\s*/i, '');
-    var re = /[\[(]?\b(19\d\d|20\d\d)\b[\])]?/g, last = null;
-    while ((m = re.exec(s))) { if (m.index > 0) { last = { i: m.index, t: m[0], y: m[1] }; } }   /* el último año que no sea el título ("2012 (2009)") */
-    if (last) { y = last.y; s = s.slice(0, last.i) + ' ' + s.slice(last.i + last.t.length); }
-    s = s.replace(/\[[^\]]*\]|\([^)]*\)/g, ' ')
-      .replace(/\b(4k|uhd|fhd|hd|sd|1080p?|720p?|2160p?|hdr|latino|castellano|espa[nñ]ol|dual|multi|subtitulad[ao]|sub|vose|web[- ]?dl|webrip|bluray|brrip|x26[45]|hevc|h26[45])\b/gi, ' ')
-      .replace(/[._]+/g, ' ').replace(/\s*[|:\-–]+\s*$/, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
-    return { q: s, y: y };
-  }
-  function osQuery(p) {
-    var k = [], i, q = [];
-    for (i in p) { if (p.hasOwnProperty(i) && p[i] !== '' && p[i] != null) { k.push(i); } }
-    k.sort();   /* OpenSubtitles pide los parámetros en orden y en minúsculas (si no, redirige) */
-    for (i = 0; i < k.length; i++) { q.push(k[i] + '=' + encodeURIComponent(String(p[k[i]]).toLowerCase()).replace(/%2C/g, ',').replace(/%20/g, '+')); }
-    return '?' + q.join('&');
-  }
-  function osLang(l) { l = String(l || '').toLowerCase(); return l === 'en' ? 'en' : /^(es|ea|sp|spa|spl)/.test(l) ? 'es' : ''; }
-  /* busca en español e inglés; con la huella del archivo, primero los que coinciden exacto */
-  function osSearch(it, cb) {
-    var p = { languages: 'en,es' }, ct, inf;
-    if (it.k === 'ep') {
-      inf = INFO['s' + it.sid];
-      if (it.tmdb && /^\d+$/.test(it.tmdb)) { p.tmdb_id = it.tmdb; }
-      else if (inf && /^\d+$/.test(inf.tmdb || '')) { p.parent_tmdb_id = inf.tmdb; p.season_number = it.season; p.episode_number = it.num; }
-      else { p.query = cleanTitle(it.sname).q; p.season_number = it.season; p.episode_number = it.num; p.type = 'episode'; }
+  /* texto visible de un bloque de subtítulo */
+  function mkvSubText(trk, raw) {
+    var p = bytes(raw), c = trk.codec || '';
+    if (trk.comp) {
+      if (trk.comp.algo === 3) { p = (trk.comp.set || '') + p; }
+      else if (trk.comp.algo === 0) { try { p = unzlib(p); } catch (e) { return ''; } }
+      else { return ''; }
+    }
+    var t; try { t = decodeURIComponent(escape(p)); } catch (e2) { t = p; }
+    if (/ASS|SSA/i.test(c)) {   /* ReadOrder, Layer, Style, Name, MarginL, MarginR, MarginV, Effect, Text */
+      var parts = t.split(','); if (parts.length >= 9) { t = parts.slice(8).join(','); }
+      t = t.replace(/\{[^}]*\}/g, '').replace(/\\[Nn]/g, '\n').replace(/\\h/g, ' ');
     } else {
-      inf = INFO['v' + it.id];
-      if (inf && /^\d+$/.test(inf.tmdb || '')) { p.tmdb_id = inf.tmdb; }
-      else { ct = cleanTitle((inf && inf.oname) || it.name); p.query = ct.q; p.type = 'movie'; if (ct.y || it.year || (inf && inf.year)) { p.year = ct.y || it.year || inf.year; } }
+      t = t.replace(/<[^>]+>/g, '').replace(/\{\\[^}]*\}/g, '');
     }
-    if (!p.tmdb_id && !p.parent_tmdb_id && !p.query) { cb('no hay un título para buscar', []); return; }
-    var hash = store.get('v4_oh_' + SRC + '_' + hKey(it), ''), res = [], left = hash ? 2 : 1, err = null;
-    function got(e, d, byHash) {
-      if (e) { err = err || e; }
-      var arr = (d && d.data) || [], i, a, f;
-      for (i = 0; i < arr.length; i++) {
-        a = arr[i] && arr[i].attributes; f = a && a.files && a.files[0];
-        if (!f || !f.file_id || !osLang(a.language)) { continue; }
-        res.push({ fid: f.file_id, lang: osLang(a.language), raw: String(a.language || ''), rel: String(a.release || f.file_name || ''), dl: +a.download_count || 0,
-          hi: !!a.hearing_impaired, mt: !!(a.machine_translated || a.ai_translated), hm: byHash || !!a.moviehash_match });
-      }
-      if (--left > 0) { return; }
-      var seen = {}, out = [], per = { es: 0, en: 0 };
-      res.sort(function (x, y) { return (y.hm - x.hm) || (x.mt - y.mt) || (x.hi - y.hi) || (y.dl - x.dl); });
-      for (i = 0; i < res.length; i++) { if (seen[res[i].fid] || per[res[i].lang] >= 3) { continue; } seen[res[i].fid] = 1; per[res[i].lang]++; out.push(res[i]); }
-      out.sort(function (x, y) { return (x.lang === y.lang ? 0 : x.lang === 'es' ? -1 : 1); });
-      cb(out.length ? null : err, out);
-    }
-    osLogin(function () {
-      osReq('GET', '/subtitles' + osQuery(p), null, function (e, d) { got(e, d, false); });
-      if (hash) { osReq('GET', '/subtitles' + osQuery({ languages: 'en,es', moviehash: hash }), null, function (e, d) { got(null, d, true); }); }
-    });
+    return t.replace(/\r/g, '').replace(/^\s+|\s+$/g, '');
   }
-  /* baja un subtítulo en memoria (texto .srt); si no viene en UTF-8 se relee como Windows-1252 */
-  function osGet(fid, cb) {
-    if (OS.files[fid]) { cb(null, OS.files[fid], null); return; }
-    osLogin(function () {
-      osReq('POST', '/download', { file_id: fid, sub_format: 'srt' }, function (e, d) {
-        if (e || !d || !d.link) { cb(e || 'OpenSubtitles no dio el enlace del subtítulo'); return; }
-        var rem = d.remaining != null ? d.remaining : null;
-        textGet(d.link, '', function (t) {
-          if (t != null && (t.match(/�/g) || []).length > 3) { textGet(d.link, 'windows-1252', function (t2) { fin(t2 != null ? t2 : t); }); return; }
-          fin(t);
-        });
-        function fin(t) { if (t == null || t.indexOf('-->') < 0) { cb('el subtítulo descargado está vacío'); return; } OS.files[fid] = t; cb(null, t, rem); }
+  /* un SimpleBlock (0xA3) o BlockGroup (0xA0) ya leído: pista, tiempo relativo al cluster, duración y texto crudo */
+  function mkvBlockAt(s, i) {
+    var id = ebmlVint(s, i, true); if (!id) { return null; }
+    var sz = ebmlVint(s, i + id.n, false); if (!sz) { return null; }
+    var st = i + id.n + sz.n, end = st + sz.v, blk = -1, bz = 0, dur = -1;
+    if (end > s.length) { return { need: end - i }; }
+    if (id.v === 0xA3) { blk = st; bz = sz.v; }
+    else if (id.v === 0xA0) {
+      ebmlEach(s, st, end, function (id2, s2, z2) { if (id2 === 0xA1) { blk = s2; bz = z2; } if (id2 === 0x9B) { dur = ebmlUint(s, s2, z2); } });
+    } else { return { other: true, end: end - i }; }
+    if (blk < 0) { return { other: true, end: end - i }; }
+    var tn = ebmlVint(s, blk, false); if (!tn) { return null; }
+    var rel = (B(s, blk + tn.n) << 8) | B(s, blk + tn.n + 1); if (rel > 32767) { rel -= 65536; }
+    var data = blk + tn.n + 3;
+    return { track: tn.v, rel: rel, dur: dur, raw: s.substr(data, blk + bz - data), end: end - i };
+  }
+  /* datos del MKV (se vuelven a leer si el sondeo guardado es de una versión anterior) */
+  function mkvMeta(it, cb) {
+    var k = 'v4_sp_' + SRC + '_' + hKey(it), mk = store.get(k + '_mk', null), sl = subsKnown(it);
+    if (mk && sl && sl.length && sl[0].num) { cb(mk, sl); return; }
+    delete SPROBE[k]; store.del(k);
+    subsProbe(it, function (r) { cb(store.get(k + '_mk', null), r); });
+  }
+  /* índice Cues: tiempos y posiciones de cada subtítulo (y de cada cluster, para la lectura por trozos) */
+  var MKIDX = {};
+  function mkvIndex(it, cb) {
+    var k = 'v4_sp_' + SRC + '_' + hKey(it);
+    if (MKIDX[k]) { cb(MKIDX[k]); return; }
+    mkvMeta(it, function (mk, sl) {
+      if (!mk || mk.seg < 0) { cb(null); return; }
+      var url = vodUrl(it), X = { mk: mk, tracks: sl || [], by: {}, all: [] };
+      if (mk.cues < 0 || window.RT_NOCUESALL) { MKIDX[k] = X; cb(X); return; }
+      var at = mk.seg + mk.cues;
+      rangeGet(url, at, 16, function (h) {
+        var id = h && ebmlVint(h, 0, true), sz = id && ebmlVint(h, id.n, false);
+        if (!sz || id.v !== 0x1C53BB6B) { MKIDX[k] = X; cb(X); return; }
+        var start = at + id.n + sz.n, total = Math.min(sz.v, 8388608), buf = '';
+        (function more() {   /* el índice se baja en trozos de 512 KB */
+          rangeGet(url, start + buf.length, Math.min(524288, total - buf.length), function (t) {
+            if (!t) { done(); return; }
+            buf += t;
+            if (buf.length < total) { more(); } else { done(); }
+          });
+        }());
+        function done() {
+          ebmlEach(buf, 0, buf.length, function (id1, s1, z1) {
+            if (id1 !== 0xBB) { return; }
+            var tm = -1;
+            ebmlEach(buf, s1, s1 + z1, function (id2, s2, z2) {
+              if (id2 === 0xB3) { tm = ebmlUint(buf, s2, z2); return; }
+              if (id2 !== 0xB7) { return; }
+              var e = { tr: 0, cp: -1, rp: -1, d: 0 };
+              ebmlEach(buf, s2, s2 + z2, function (id3, s3, z3) {
+                var v = ebmlUint(buf, s3, z3);
+                if (id3 === 0xF7) { e.tr = v; } else if (id3 === 0xF1) { e.cp = v; } else if (id3 === 0xF0) { e.rp = v; } else if (id3 === 0xB2) { e.d = v; }
+              });
+              if (e.cp < 0 || tm < 0) { return; }
+              var sec = tm * mk.ts / 1e9;
+              X.all.push({ t: sec, cp: e.cp });
+              if (e.rp >= 0 && !(window.RT_NOSUBCUES && e.tr !== 1)) { (X.by[e.tr] = X.by[e.tr] || []).push({ t: sec, d: e.d * mk.ts / 1e9, cp: e.cp, rp: e.rp }); }
+            });
+          });
+          X.all.sort(function (a, b) { return a.t - b.t; });
+          for (var n in X.by) { if (X.by.hasOwnProperty(n)) { X.by[n].sort(function (a, b) { return a.t - b.t; }); } }
+          MKIDX[k] = X; cb(X);
+        }
       });
     });
   }
-  function textGet(url, cs, cb) {
-    var x = new XMLHttpRequest(), done = false, tm = setTimeout(function () { if (!done) { done = true; try { x.abort(); } catch (e) {} cb(null); } }, 20000);
-    try {
-      x.open('GET', url, true);
-      if (cs) { x.overrideMimeType('text/plain; charset=' + cs); }
-      x.onreadystatechange = function () { if (x.readyState !== 4 || done) { return; } done = true; clearTimeout(tm); cb(x.status >= 200 && x.status < 300 ? x.responseText : null); };
-      x.send(null);
-    } catch (e) { done = true; clearTimeout(tm); cb(null); }
+  /* baja un subtítulo indicado por el índice (2 lecturas pequeñas: cabecera del cluster, si no se conoce, y el bloque) */
+  var MKCH = {};
+  function mkvSample(it, X, trk, e, cb) {
+    var url = vodUrl(it), base = X.mk.seg + e.cp, ck = url + '#' + e.cp;
+    function block(hl) {
+      rangeGet(url, base + hl + e.rp, 4096, function (s) {
+        if (!s) { cb(null); return; }
+        var b = mkvBlockAt(s, 0);
+        if (b && b.need && b.need <= 262144) { rangeGet(url, base + hl + e.rp, b.need, function (s2) { var b2 = s2 && mkvBlockAt(s2, 0); fin(b2); }); return; }
+        fin(b);
+      });
+    }
+    function fin(b) {
+      if (!b || b.need || b.other || b.track !== trk.num) { cb(''); return; }
+      cb({ text: mkvSubText(trk, b.raw), d: b.dur > 0 ? b.dur * X.mk.ts / 1e9 : 0 });
+    }
+    if (MKCH[ck] != null) { block(MKCH[ck]); return; }
+    rangeGet(url, base, 16, function (h) {
+      var id = h && ebmlVint(h, 0, true), sz = id && ebmlVint(h, id.n, false);
+      if (!sz || id.v !== 0x1F43B675) { cb(null); return; }
+      MKCH[ck] = id.n + sz.n; block(MKCH[ck]);
+    });
   }
-  function osTest(cb) { osReq('GET', '/infos/languages', null, function (e) { if (e) { cb(e); return; } OS.tok = null; osLogin(function (e2) { cb(e2 || null); }); }); }
+  /* lectura por trozos cuando el archivo no indexa sus subtítulos: avanza hasta ~25 s por delante del video */
+  function mkvScanner(it, X, trk, onCue, durFn) {
+    var url = vodUrl(it), S = { pos: -1, tc: 0, upto: -1, busy: false, stop: false, fails: 0 };
+    function startAt(t) {
+      var p = X.mk.c1, i, dur = durFn ? durFn() : 0, first = X.mk.seg + X.mk.c1;
+      S.sync = false; S.upto = -1; S.from = t;
+      if (X.all.length) {
+        for (i = 0; i < X.all.length; i++) { if (X.all[i].t <= t - 1) { p = X.all[i].cp; } else { break; } }
+        S.pos = p < 0 ? -1 : X.mk.seg + p; return;
+      }
+      /* sin índice: se calcula la posición por la duración y se busca el siguiente cluster */
+      if (t > 20 && dur > 0 && X.mk.total > first) { S.pos = first + Math.floor(Math.max(0, (t - 8) / dur) * (X.mk.total - first)); S.sync = true; S.tries = 0; S.target = t; S.bps = (X.mk.total - first) / dur; }
+      else { S.pos = p < 0 ? -1 : first; }
+    }
+    function step(now) {
+      if (S.stop || S.busy || S.pos < 0) { return; }
+      if (S.upto > now + 25) { return; }
+      S.busy = true;
+      rangeGet(url, S.pos, 1048576, function (s) {
+        S.busy = false;
+        if (S.stop) { return; }
+        if (!s || s.length < 16) { if (++S.fails >= 3) { S.pos = -1; } return; }
+        S.fails = 0;
+        var i = 0, adv = 0;
+        if (S.sync) {
+          var j = -1, q, tcv = -1;
+          for (q = 0; q < s.length - 16; q++) { if (B(s, q) === 0x1F && B(s, q + 1) === 0x43 && B(s, q + 2) === 0xB6 && B(s, q + 3) === 0x75) { var cz = ebmlVint(s, q + 4, false), e7 = cz ? q + 4 + cz.n : 0;
+              if (cz && B(s, e7) === 0xBF && B(s, e7 + 1) === 0x84) { e7 += 6; }   /* CRC-32 que ffmpeg pone al inicio del cluster */
+              if (cz && B(s, e7) === 0xE7) { j = q; var tz = ebmlVint(s, e7 + 1, false); if (tz) { tcv = ebmlUint(s, e7 + 1 + tz.n, tz.v); } break; } } }
+          if (j < 0) { S.pos += s.length - 16; return; }
+          var ct = tcv * X.mk.ts / 1e9;
+          if (ct > S.target - 1 && S.tries < 4) { S.tries++; S.pos = Math.max(X.mk.seg + X.mk.c1, S.pos + j - Math.floor((ct - S.target + 10) * S.bps)); return; }
+          S.sync = false; i = j;
+        }
+        while (i < s.length - 12) {
+          var id = ebmlVint(s, i, true), sz = id && ebmlVint(s, i + id.n, false);
+          if (!sz) { adv = s.length; break; }
+          var st = i + id.n + sz.n;
+          if (id.v === 0x1F43B675) { i = st; continue; }                    /* entrar al cluster */
+          if (id.v === 0xE7) { if (st + sz.v > s.length) { break; } S.tc = ebmlUint(s, st, sz.v); S.upto = S.tc * X.mk.ts / 1e9; i = st + sz.v; continue; }
+          if (id.v === 0xA3 || id.v === 0xA0) {
+            if (st + sz.v > s.length) {
+              /* bloque cortado: si se ve que es de otra pista, se salta sin bajarlo */
+              var bs = id.v === 0xA3 ? st : -1;
+              if (bs < 0 && st + 8 < s.length) { var g = ebmlVint(s, st, true), gz = g && ebmlVint(s, st + g.n, false); if (g && g.v === 0xA1 && gz) { bs = st + g.n + gz.n; } }
+              var tn = bs >= 0 && bs + 8 < s.length ? ebmlVint(s, bs, false) : null;
+              if (tn && tn.v !== trk.num) { i = st + sz.v; } 
+              break;
+            }
+            var b = mkvBlockAt(s, i);
+            if (b && b.track === trk.num) {
+              var t0 = (S.tc + b.rel) * X.mk.ts / 1e9, txt = mkvSubText(trk, b.raw);
+              if (txt) { onCue({ start: t0, end: t0 + (b.dur > 0 ? b.dur * X.mk.ts / 1e9 : 4), text: txt }); }
+            }
+            i = st + sz.v; continue;
+          }
+          if (id.v === 0x1C53BB6B || id.v === 0x1254C367 || id.v === 0x1043A770 || id.v === 0xEC) {   /* Cues, Tags, Chapters, Void */
+            i = sz.unknown ? s.length : st + sz.v; continue;
+          }
+          i = sz.unknown ? st : st + sz.v;
+        }
+        if (!i && !adv) { S.pos = -1; S.dead = true; return; }   /* no se pudo avanzar: se deja */
+        S.pos += i || adv;
+      });
+    }
+    return { at: function (t) {
+      var jump = S.from != null && (t < S.from - 1 || (S.upto >= 0 && t > S.upto + 60));
+      if (S.from == null || jump || (S.pos < 0 && !S.dead)) { S.dead = false; startAt(t); }
+      step(t);
+    }, stop: function () { S.stop = true; }, st: S };
+  }

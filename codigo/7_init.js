@@ -2,8 +2,7 @@
   /* ================= agregar lista ================= */
   var LOGIN = { el: null, f: 0, items: [] };
   LOGIN.enter = function (arg) {
-    LOGIN.mode = arg && arg.mode === 'os' ? 'os' : '';
-    LOGIN.canBack = !!(arg && arg.back) && (!!acct || LOGIN.mode === 'os');
+    LOGIN.canBack = !!(arg && arg.back) && !!acct;
     var b = $('lgBox');
     var q = $('lgQr');
     if (!q) { q = el('div', ''); q.id = 'lgQr'; LOGIN.el.appendChild(q); }
@@ -14,18 +13,8 @@
       '<input class="inp" id="lgU" placeholder="Usuario" autocomplete="off">' +
       '<input class="inp" id="lgP" placeholder="Contraseña" autocomplete="off">' +
       '<div id="lgMsg"></div><div id="lgBtns"></div>';
-    if (LOGIN.mode === 'os') {
-      var oc = osCfg() || {};
-      q.innerHTML = q.innerHTML.replace('Escribe tu lista', 'Escribe tu clave');
-      b.innerHTML = '<div id="lgLogo">Subtítulos en línea</div><div id="lgSub">Pon tu clave (API Key) de OpenSubtitles.com. Se crea gratis en opensubtitles.com/consumers. El usuario y la contraseña son opcionales y dan más descargas por día. Todo queda guardado solo en esta TV.</div>' +
-        '<input class="inp" id="lgH" placeholder="API Key de OpenSubtitles" autocomplete="off">' +
-        '<input class="inp" id="lgU" placeholder="Usuario de OpenSubtitles (opcional)" autocomplete="off">' +
-        '<input class="inp" id="lgP" placeholder="Contraseña de OpenSubtitles (opcional)" autocomplete="off">' +
-        '<div id="lgMsg"></div><div id="lgBtns"></div>';
-      $('lgH').value = oc.key || ''; $('lgU').value = oc.user || ''; $('lgP').value = oc.pass || '';
-    }
     var btns = $('lgBtns');
-    var go = pointable(el('div', 'btn pri', LOGIN.mode === 'os' ? 'Guardar' : 'Conectar'), function () { LOGIN.f = 3; lgPaint(); }, lgGo); btns.appendChild(go);
+    var go = pointable(el('div', 'btn pri', 'Conectar'), function () { LOGIN.f = 3; lgPaint(); }, lgGo); btns.appendChild(go);
     LOGIN.items = [$('lgH'), $('lgU'), $('lgP'), go];
     if (LOGIN.canBack) { var bk = pointable(el('div', 'btn', 'Volver'), function () { LOGIN.f = 4; lgPaint(); }, function () { showScreen(MAIN); }); btns.appendChild(bk); LOGIN.items.push(bk); }
     for (var i = 0; i < 3; i++) {
@@ -33,7 +22,7 @@
         pointable(inp, function () { LOGIN.f = i; lgPaint(); }, function () { LOGIN.f = i; lgPaint(); try { inp.focus(); } catch (e) {} });
         inp.addEventListener('keydown', function (e) {
           var k = e.keyCode;
-          if (k === KEY.OK) { e.preventDefault(); e.stopPropagation(); try { inp.blur(); } catch (x) {} if (i === 0 && !LOGIN.mode) { lgParse(); } LOGIN.f = Math.min(i + 1, 3); lgPaint(); }
+          if (k === KEY.OK) { e.preventDefault(); e.stopPropagation(); try { inp.blur(); } catch (x) {} if (i === 0) { lgParse(); } LOGIN.f = Math.min(i + 1, 3); lgPaint(); }
           else if (k === KEY.U || k === KEY.D || k === KEY.BACK) { e.preventDefault(); e.stopPropagation(); try { inp.blur(); } catch (x2) {} if (i === 0) { lgParse(); } if (k !== KEY.BACK) { LOGIN.f = Math.max(0, Math.min(LOGIN.items.length - 1, i + (k === KEY.U ? -1 : 1))); } lgPaint(); }
         }, false);
       }(LOGIN.items[i], i));
@@ -76,7 +65,7 @@
     qrStop();
     var box = $('lgQr'); if (!box || typeof RTQR === 'undefined') { if (box) { box.style.display = 'none'; } return; }
     QRS.topic = 'yarcotv-' + rnd(20); QRS.key = rnd(20); QRS.since = Math.floor(now() / 1000) - 10; QRS.busy = false;
-    var url = PHONE + '#t=' + QRS.topic + '&k=' + QRS.key + (LOGIN.mode === 'os' ? '&m=os' : '') + (window.RT_NTFY ? '&n=' + encodeURIComponent(NTFY) : '');
+    var url = PHONE + '#t=' + QRS.topic + '&k=' + QRS.key + (window.RT_NTFY ? '&n=' + encodeURIComponent(NTFY) : '');
     try { qrDraw($('lgQrC'), url); } catch (e) { box.style.display = 'none'; return; }
     $('lgQrS').innerHTML = 'Esperando los datos del celular…';
     var mine = QRS.topic;
@@ -90,11 +79,7 @@
           try { m = JSON.parse(lines[j]); } catch (e) { continue; }
           if (!m || m.event !== 'message') { continue; }
           a = unseal(m.message, QRS.key);
-          if (a && a.oskey && LOGIN.mode === 'os' && QRS.topic === mine) {
-            qrStop(); $('lgQrS').innerHTML = 'Clave recibida.';
-            $('lgH').value = a.oskey; $('lgU').value = a.osuser || ''; $('lgP').value = a.ospass || ''; lgGo(); return;
-          }
-          if (a && a.host && a.user && a.pass && QRS.topic === mine && !LOGIN.mode) {
+          if (a && a.host && a.user && a.pass && QRS.topic === mine) {
             qrStop(); $('lgQrS').innerHTML = 'Datos recibidos. Conectando…';
             $('lgH').value = a.host; $('lgU').value = a.user; $('lgP').value = a.pass; lgGo(); return;
           }
@@ -103,25 +88,9 @@
     }, 3000);
   }
   function qrStop() { clearInterval(QRS.t); QRS.t = 0; QRS.topic = ''; }
-  function lgParse() { if (LOGIN.mode) { return; } var a = parseAccount($('lgH').value); if (a) { $('lgH').value = a.host; $('lgU').value = a.user; $('lgP').value = a.pass; } }
+  function lgParse() { var a = parseAccount($('lgH').value); if (a) { $('lgH').value = a.host; $('lgU').value = a.user; $('lgP').value = a.pass; } }
   function lgPaint() { for (var i = 0; i < LOGIN.items.length; i++) { cls(LOGIN.items[i], 'f', i === LOGIN.f); } }
   function lgGo() {
-    if (LOGIN.mode === 'os') {
-      var k = String($('lgH').value || '').replace(/\s+/g, ''), u = String($('lgU').value || '').replace(/^\s+|\s+$/g, ''), pw = String($('lgP').value || '');
-      if (k.length < 10) { $('lgMsg').innerHTML = 'Escribe la API Key (la ves en opensubtitles.com/consumers), o usa el código QR con tu celular.'; return; }
-      var old = store.get('v4_os', null);
-      store.set('v4_os', { key: k, user: u, pass: u ? pw : '' }); OS.tok = null;
-      $('lgMsg').innerHTML = 'Probando la clave…';
-      osTest(function (e) {
-        if (e && /no es válida|incorrectos/.test(e)) {   /* clave o usuario malos: no se guardan */
-          if (old) { store.set('v4_os', old); } else { store.del('v4_os'); }
-          OS.tok = null; $('lgMsg').innerHTML = 'No se guardó: ' + esc(e) + '.'; if (!QRS.topic) { qrStart(); } return;
-        }
-        if (e) { $('lgMsg').innerHTML = 'Se guardó, pero la TV no pudo comprobarla: ' + esc(e) + '.'; return; }
-        toast('Subtítulos en línea activados'); showScreen(MAIN); if (typeof setBuild === 'function') { setBuild(); }
-      });
-      return;
-    }
     lgParse();
     var a = { host: normHost($('lgH').value), user: cleanName($('lgU').value), pass: cleanName($('lgP').value) };
     if (!a.host || !a.user || !a.pass) { $('lgMsg').innerHTML = 'Completa servidor, usuario y contraseña, o usa el código QR con tu celular.'; return; }
