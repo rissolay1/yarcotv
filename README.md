@@ -28,7 +28,7 @@ Desde la 4.0 la app se hizo de nuevo y reproduce igual que las apps IPTV comunes
 - Ficha con temporadas y capítulos; «Continuar» y «Desde el inicio».
 - Reproductor: el primer toque de ◀ ▶ solo muestra la barra; los siguientes adelantan o retroceden y la barra muestra a dónde vas; «Atrás» oculta la barra y luego vuelve a la ficha.
 - Varias listas IPTV (las que ya tenías guardadas siguen ahí). Al agregar una lista, la TV muestra un código QR: con el celular se abre `web/lista.html`, se escriben los datos y llegan a la TV cifrados (pasan por ntfy.sh con un canal de nombre al azar; la clave solo está en el QR).
-- **Versión de fábrica (4.1.2):** en Ajustes → «Versión de fábrica» se puede volver a la 4.1.2 si una actualización futura falla. La TV guarda una copia completa al usarla por primera vez y, si no la tiene, la baja de la etiqueta `fabrica-4.1.2` de este repositorio, que no cambia nunca. Las listas, «Mi lista» y lo visto se conservan. Si después se instala otro `.ipk` desde la PC, manda ese `.ipk`.
+- **Versión de fábrica (4.1.2):** en Ajustes → «Versión de fábrica» se puede volver a la 4.1.2 si una actualización futura falla. La TV guarda una copia completa al usarla por primera vez y, si no la tiene, la baja de la rama `fabrica-4.1.2` de este repositorio, que no se toca nunca. Las listas, «Mi lista» y lo visto se conservan. Si después se instala otro `.ipk` desde la PC, manda ese `.ipk`.
 - Control remoto normal y puntero del Magic Remote.
 - El contenido para adultos está siempre oculto.
 
