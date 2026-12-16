@@ -282,7 +282,10 @@
     spin(false);
     log('reproduciendo (' + Math.round((now() - o.at) / 100) / 10 + ' s)');
     if (P.live) { LIVEFL = P.mode === 'fluido'; if (P.mode === 'normal' && LS.get('yv_livefmt', 'auto') === 'auto') { LS.set(lfKey(), P.fmt); } P.uiT2 = setTimeout(function () { if (P && P.live && !sideIsOpen()) { uiHide(); } }, 4000); }
-    else { if (P.mode === 'normal' && WT.aPend >= 0) { wtAudioNow(P.seq); } if (P.mode === 'fluido' && P.fsb >= 0 && flSubOk()) { cuePoll(P.seq); } if (P.mode === 'fluido' && !P.flInfo) { flInfoGet(0); } }
+    else {
+      /* webOS 3+: con el video ya en marcha se piden a la TV los idiomas y subtítulos */
+      if (P.mode === 'normal' && !oldWebkit()) { var tseq = P.seq; setTimeout(function () { if (P && P.seq === tseq && !P.opening) { wtSubNow(); } }, 2500); }
+      if (P.mode === 'normal' && WT.aPend >= 0) { wtAudioNow(P.seq); } if (P.mode === 'fluido' && P.fsb >= 0 && flSubOk()) { cuePoll(P.seq); } if (P.mode === 'fluido' && !P.flInfo) { flInfoGet(0); } }
     buildBtns();
   }
   /* no arranco: probar otra forma */
@@ -882,6 +885,10 @@
     WT.poll = setInterval(function () {
       if (!P || P.seq !== seq) { clearInterval(WT.poll); return; }
       var id = V && V.mediaId;
+      /* webOS 3+: NO se habla con com.webos.media mientras el video carga. En la TV (UH6350, webOS 3.0)
+         eso deja el video en 0:00 para siempre: la 3.0.2 lo había quitado y se reproducía; la 3.0.4 lo
+         volvió a poner y dejó de reproducir. Las pistas se piden recién cuando el video ya avanza (opened). */
+      if (id && !oldWebkit()) { clearInterval(WT.poll); return; }
       if (id) { clearInterval(WT.poll); WT.mid = id; WT.br = luna('luna://com.webos.media/subscribe', { mediaId: id, subscribe: true }, function (r) { wtMsg(r, seq); }); }
       else if (++n > 1200) { clearInterval(WT.poll); }
     }, 100);
