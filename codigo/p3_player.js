@@ -41,6 +41,34 @@
     }, wait);
   }
 
+  /* ---------- direccion final del video ----------
+     Los proveedores Xtream redirigen (302) a otra direccion con un permiso temporal, y ese primer servidor a veces
+     se cuelga ~20 s. En webOS 3.x el reproductor de la TV se queda cargando ahi. Solucion usada por otras apps IPTV
+     para webOS 3 (Chrome 38): averiguar la direccion final con un pedido corto y darle esa a la TV.
+     Si la TV no informa la direccion final (webOS 2), se usa la original como siempre. */
+  var RES = {};
+  function resolveUrl(u, cb) {
+    var c = RES[u]; if (c && now() - c.at < 240000) { cb(c.f); return; }
+    var x, done = false, tries = 0;
+    function end(f) { if (done) { return; } done = true; try { x.abort(); } catch (e) {} if (f) { RES[u] = { f: f, at: now() }; } cb(f); }
+    function go() {
+      tries++; var me = tries;
+      try {
+        x = new XMLHttpRequest(); x.open('GET', u, true);
+        x.onreadystatechange = function () {
+          if (me !== tries || x.readyState < 2) { return; }
+          var f = x.responseURL;
+          if (f && f !== u && x.status >= 200 && x.status < 400) { end(f); } else { end(null); }
+        };
+        x.onerror = function () { if (me === tries) { end(null); } };
+        x.send(null);
+      } catch (e) { end(null); return; }
+      setTimeout(function () { if (done || me !== tries) { return; } try { x.abort(); } catch (e2) {} if (tries < 3) { log('el proveedor tarda en responder: se pide otra vez'); go(); } else { end(null); } }, 4000);
+    }
+    if (!('responseURL' in (new XMLHttpRequest()))) { cb(null); return; }
+    go();
+  }
+
   /* ---------- enlaces ---------- */
   function directUrl(it, ext) {
     if (it.t === 'url') { return it.url; }
@@ -62,9 +90,12 @@
   }
   function isMkv(it) { return /^(mkv|webm)$/i.test(String((P && P.info && P.info.ext) || it.ext || '')); }
   var BAD_OLD = /^(ac3|eac3|e-ac-3|dts|truehd|mlp|opus|vorbis|flac|pcm)/, BAD_OLD_MKV = /^(eac3|e-ac-3|truehd|mlp|opus)/, BAD_NEW = /^(dts|truehd|mlp|opus|vorbis|flac)/;
+  /* webOS 1 y 2 (WebKit, sin Chrome): reproductor limitado, va primero el modo fluido.
+     webOS 3 en adelante (Blink/Chrome): el reproductor de la TV lee MKV y AC3; el fluido queda de respaldo. */
+  function oldWebkit() { return isLegacy() && (!chromeMajor() || !!window.RT_LEGACY_TEST); }
   function audioBad(it, info) {
     var c = String((info && info.acodec) || it.acodec || '').toLowerCase(); if (!c) { return false; }
-    if (!isLegacy()) { return BAD_NEW.test(c); }
+    if (!oldWebkit()) { return BAD_NEW.test(c); }
     return isMkv(it) ? BAD_OLD_MKV.test(c) : BAD_OLD.test(c);
   }
   function firstMode(it, info) {
@@ -72,7 +103,7 @@
     var g = LS.get('yv_mode', 'auto');
     if (g === 'fluido') { return 'fluido'; }
     if (g === 'normal') { return 'normal'; }
-    if (isLegacy() || audioBad(it, info)) { return 'fluido'; }
+    if (oldWebkit() || audioBad(it, info)) { return 'fluido'; }
     return 'normal';
   }
   function firstRoute() { return 'direct'; }
@@ -219,7 +250,15 @@
     else if (P.live) { url = liveUrl(it, P.fmt); P.off = 0; }
     else { P.off = 0; P.seekTo = t > 3 ? t : 0; url = directUrl(it); }
     log((P.live ? 'canal ' + (P.mode === 'fluido' ? 'fluido' : P.fmt) : P.mode) + ' (' + why + ')' + (t > 3 ? ' en ' + fmtTime(t) : ''));
-    vSet(url, seq);
+    if (P.mode === 'fluido') { vSet(url, seq); }
+    else {
+      var orig = url;
+      resolveUrl(orig, function (f) {
+        if (!P || P.seq !== seq) { return; }
+        if (f) { log('dirección final lista'); }
+        vSet(f || orig, seq);
+      });
+    }
     wtWatch(seq);
     P.wdT = setTimeout(function () { wd(seq); }, 1000);
     paintBar(); buildBtns();
@@ -246,7 +285,7 @@
   function fail(why) {
     if (!P) { return; }
     var t = P.opening ? P.opening.t : ct();
-    log('no abrio: ' + why);
+    log('no abrio: ' + why); RES = {};
     P.opening = null; P.seekP = null;
     if (P.live) {
       if (P.mode !== 'fluido' && !P.fmtTried && LS.get('yv_livefmt', 'auto') === 'auto') { P.fmtTried = true; P.fmt = P.fmt === 'm3u8' ? 'ts' : 'm3u8'; openAt(0, 'otra'); return; }
@@ -255,23 +294,23 @@
       if (P.mode === 'fluido' && P.flFirst && !P.tried.native) { P.tried.native = 1; P.mode = 'normal'; P.fmtTried = false; openAt(0, 'otra'); return; }
       spin(false); vClear();
       msgShow('Este canal no abrió', 'El proveedor no entregó la señal. Puede estar caído en este momento. Prueba de nuevo o elige otro canal.',
-        [['Reintentar', function () { liveStart(); }], ['Lista de canales', function () { chanSide(); }], ['Volver', exitPlayer]]);
+        [['Reintentar', function () { liveStart(); }], ['Lista de canales', function () { chanSide(); }], ['Diagnóstico', tvTest], ['Volver', exitPlayer]]);
       return;
     }
     /* un solo cambio de camino: reproductor de la TV <-> modo fluido */
     if (P.mode === 'normal' && flAvail() && !P.tried.fluido) { P.tried.fluido = 1; P.mode = 'fluido'; openAt(t, 'otra'); return; }
     if (P.mode === 'fluido' && !P.tried.direct) { P.tried.direct = 1; P.mode = 'normal'; P.route = 'direct'; openAt(t, 'otra'); return; }
     spin(false); vClear();
-    msgShow('No se pudo reproducir', 'El video no empezó (' + why + '). Prueba de nuevo; si sigue igual, usa «Probar la TV» para saber si falla la TV o la conexión con el proveedor.',
+    msgShow('No se pudo reproducir', 'El video no empezó (' + why + '). Prueba de nuevo; si sigue igual, usa «Diagnóstico» y envía una foto del resultado.',
       [['Reintentar', function () { P.tried = {}; P.mode = firstMode(P.it, P.info); P.route = 'direct'; P.tried[P.mode === 'fluido' ? 'fluido' : 'direct'] = 1; openAt(t, 'inicio'); }]
-        ].concat(PX.ok && PX.ver >= 8 ? [['Probar la TV', tvTest]] : []).concat([['Volver', exitPlayer]]));
+        ].concat([['Diagnóstico', tvTest], ['Volver', exitPlayer]]));
   }
   /* vigilante: cada segundo mira si el video avanza */
   function wd(seq) {
     if (!P || P.seq !== seq) { return; }
     var t = now();
     if (P.opening) {
-      var o = P.opening, el = t - o.at, lim = P.mode === 'fluido' ? 50000 : (P.live ? 16000 : 22000);
+      var o = P.opening, el = t - o.at, lim = P.mode === 'fluido' ? (P.tried.direct ? 35000 : 50000) : (P.live ? 16000 : 22000);
       if (!P.live && !P.gotData && P.mode === 'normal' && el > 15000) { fail('el proveedor no envió datos en ' + Math.round(el / 1000) + ' s'); return; }
       if (el > lim) { fail('no empezó en ' + Math.round(el / 1000) + ' s'); return; }
       if (el > 9000) { spinTx(P.live ? 'El canal tarda en responder…' : 'Cargando… puede tardar unos segundos'); }
@@ -489,36 +528,74 @@
     P.nextT = setTimeout(function () { if (!P) { return; } if (n <= 1) { playNext(); } else { nextCount(n - 1); } }, 1000);
   }
 
-  /* ---------- probar la TV: un video corto que esta dentro de la TV (sin internet) ----------
-     Si este video se ve, el reproductor de la TV y el servicio estan bien: lo que falla es la conexion con el proveedor. */
+  /* ---------- diagnostico: prueba cada camino por separado y muestra el resultado en una sola pantalla ----------
+     Cada prueba usa un <video> nuevo (sin funciones especiales de la TV), dura como maximo 14 s y se borra al terminar.
+     Asi se sabe con certeza que falla en esa TV: el reproductor, internet, el proveedor, la redireccion o el servicio. */
+  var SAMPLE = 'https://raw.githubusercontent.com/rissolay1/yarcotv/main/servicio/test.mp4';
+  var EVN = { loadstart: 'inicio', loadedmetadata: 'datos', canplay: 'listo', playing: 'play', progress: 'baja', waiting: 'espera', stalled: 'trabado', error: 'error' };
   function tvTest() {
     if (!P) { return; }
-    var me = P, t0 = now(), last = -1, moved = 0;
-    stopCur(); P.dead = true; msgHide();
-    function done(ok, why) {
-      clearInterval(iv); if (P !== me) { return; }
-      vClear(); spin(false);
-      if (ok) { msgShow('La TV está bien', 'El reproductor de la TV y el servicio funcionan. El video no abrió porque el proveedor no lo entregó a tiempo en ese momento. Prueba de nuevo o elige otro título.',
-        [['Reintentar', function () { me.dead = false; me.tried = {}; me.mode = firstMode(me.it, me.info); me.tried[me.mode === 'fluido' ? 'fluido' : 'direct'] = 1; if (me.live) { liveStart(); } else { openAt(getPos(me.it) || 0, 'inicio'); } }], ['Volver', exitPlayer]]); }
-      else { msgShow('La TV no pudo reproducir', why + ' Apaga la TV desenchufándola 1 minuto y vuelve a abrir la app. Si sigue igual, reinstala la app con el instalador.',
-        [['Volver', exitPlayer]]); }
+    var me = P, it = P.it, live = P.live, rows = [], tests = [], k = 0, el = null;
+    stopCur(); P.dead = true; msgHide(); vClear(); V.style.display = 'none';
+    var dv = devInfo();
+    var head = 'YarcoTV ' + VERSION + ' · webOS ' + (webosMajor() || '?') + (oldWebkit() ? ' (WebKit)' : '') + ' · Chrome ' + (chromeMajor() || 'no') + ' · ' + (dv.modelName || 'modelo ?') +
+      ' · servicio ' + (PX.ok ? 'v' + PX.ver : 'NO (' + PX.why + ')');
+    var src = live ? liveUrl(it, 'm3u8') : directUrl(it);
+    tests.push({ n: 'Video de muestra (internet)', u: function (cb) { cb(SAMPLE); } });
+    tests.push({ n: (live ? 'Canal' : 'Este video') + ', enlace del proveedor', u: function (cb) { cb(src); } });
+    tests.push({ n: (live ? 'Canal' : 'Este video') + ', dirección final', u: function (cb) { RES = {}; resolveUrl(src, function (f) { cb(f, f ? '' : 'la TV no dio la dirección final'); }); } });
+    if (live) { tests.push({ n: 'Canal en formato TS', u: function (cb) { cb(liveUrl(it, 'ts')); } }); }
+    if (PX.ok && PX.ver >= 8) {
+      tests.push({ n: 'Video dentro de la TV (sin internet)', u: function (cb) { cb(pxBase() + '/test.mp4'); } });
+      tests.push({ n: 'Modo fluido', u: function (cb) { cb(pxBase() + '/fl?u=' + enc(src) + '&t=0&a=0&f=mp4&x=1' + (live ? '&l=1' : '')); }, ms: 30000 });
+    } else if (PX.ok) {
+      tests.push({ n: 'Modo fluido (servicio viejo)', u: function (cb) { cb(pxBase() + '/fl?u=' + enc(src) + '&t=0&a=0&f=mp4'); }, ms: 30000 });
     }
-    if (!PX.ok) { done(false, 'El servicio de la app no está activo.'); return; }
-    if (PX.ver < 8) { done(false, 'Esta prueba necesita el servicio nuevo: instala el instalador (ipk) de la versión 3.'); return; }
-    spin(true, 'Probando el reproductor de la TV…');
-    V.style.display = 'block'; V.src = pxBase() + '/test.mp4'; try { V.load(); } catch (e) {} vPlay();
-    var iv = setInterval(function () {
-      var c = V.currentTime || 0;
-      if (last >= 0 && c > last + 0.1) { moved++; } last = c;
-      if (moved >= 3) { done(true); return; }
-      if (now() - t0 > 15000) { done(false, 'Ni el video de prueba (que está dentro de la TV) avanzó.'); }
-    }, 500);
+    function clean() { if (el) { try { el.pause(); } catch (e) {} el.removeAttribute('src'); try { el.load(); } catch (e2) {} if (el.parentNode) { el.parentNode.removeChild(el); } el = null; } }
+    function next() {
+      if (P !== me) { clean(); return; }
+      if (k >= tests.length) { clean(); show(); return; }
+      var T = tests[k++], t0 = now(), ev = {}, last = -1, moved = 0, done = false, tm = 0, iv = 0;
+      spin(true, 'Diagnóstico ' + k + ' de ' + tests.length + ': ' + T.n + '…');
+      T.u(function (url, why) {
+        if (P !== me) { return; }
+        if (!url) { rows.push(k + '. ' + T.n + ': FALLA (' + why + ')'); setTimeout(next, 300); return; }
+        el = document.createElement('video');
+        el.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;';
+        var names = ['loadstart', 'loadedmetadata', 'canplay', 'playing', 'progress', 'waiting', 'stalled', 'error'];
+        for (var i = 0; i < names.length; i++) { (function (n) { el.addEventListener(n, function () { ev[n] = (ev[n] || 0) + 1; if (n === 'error') { fin(); } }, false); }(names[i])); }
+        document.body.insertBefore(el, document.body.firstChild);
+        el.src = url; try { el.load(); } catch (e) {} try { var pr = el.play(); if (pr && pr.then) { pr.then(null, function () {}); } } catch (e3) {}
+        iv = setInterval(function () { var c = el ? el.currentTime || 0 : 0; if (last >= 0 && c > last + 0.1) { moved++; } last = c; if (moved >= 3) { fin(); } }, 500);
+        tm = setTimeout(fin, T.ms || 14000);
+        function fin() {
+          if (done) { return; } done = true; clearInterval(iv); clearTimeout(tm);
+          var ok = moved >= 3, sec = Math.round((now() - t0) / 100) / 10;
+          var e = el && el.error ? ' error ' + el.error.code : '';
+          var st = el ? ' rs' + el.readyState + ' ns' + el.networkState + ' ' + (el.videoWidth || 0) + 'x' + (el.videoHeight || 0) + (el.mediaId ? ' mid' : '') : '';
+          var es = []; for (var n2 in ev) { if (ev.hasOwnProperty(n2)) { es.push(EVN[n2] + ev[n2]); } }
+          rows.push(k + '. ' + T.n + ': ' + (ok ? 'OK en ' + sec + ' s' : 'FALLA (' + sec + ' s' + e + ')') + st + ' · ' + (es.join(',') || 'sin eventos'));
+          log('diagnóstico ' + rows[rows.length - 1]);
+          clean(); setTimeout(next, 1500);
+        }
+      });
+    }
+    function show() {
+      spin(false);
+      msgShow('Diagnóstico', head + '\n' + rows.join('\n') + '\nSaca una foto a esta pantalla y envíala.',
+        [['Volver', exitPlayer], ['Repetir', function () { me.dead = false; tvTest(); }]]);
+      var m = $('plMsg'), d = m.querySelector('.md');
+      m.style.left = '120px'; m.style.top = '140px'; m.style.width = '1680px';
+      if (d) { d.style.whiteSpace = 'pre-line'; d.style.fontSize = '24px'; d.style.lineHeight = '36px'; d.style.color = '#e5e5e5'; }
+    }
+    setTimeout(next, 800);
   }
 
   /* ---------- mensaje de error ---------- */
   var MSG = null;
   function msgShow(t, d, btns) {
-    var m = $('plMsg'), h = '<div class="mt">' + esc(t) + '</div><div class="md">' + esc(d) + '</div><div class="mb">', i;
+    var m = $('plMsg'); m.style.left = ''; m.style.top = ''; m.style.width = '';
+    var h = '<div class="mt">' + esc(t) + '</div><div class="md">' + esc(d) + '</div><div class="mb">', i;
     for (i = 0; i < btns.length; i++) { h += btnHtml('', btns[i][0], i === 0 ? 'pri' : ''); }
     m.innerHTML = h + '</div>'; m.style.display = 'block';
     var els = m.querySelectorAll('.btn');

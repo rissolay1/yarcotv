@@ -2,14 +2,14 @@
 
 App para televisores LG con webOS (desde webOS 2.0) que reproduce tu propia lista IPTV (cuenta Xtream o lista M3U): canales en vivo, películas y series, con una interfaz sencilla al estilo Netflix.
 
-Versión actual: **3.0.0** (instalador `instalador/YarcoTV_3.0.0.ipk`)
+Versión actual: **3.0.1** (el instalador es la 3.0.0 y se actualiza sola a la 3.0.1 al abrirla)
 
 ## Qué trae
 
 - Canales en vivo, películas y series, con búsqueda, "Continuar viendo" y "Mi lista".
 - Funciona en todas las TVs LG con webOS, desde webOS 2.0 hasta las más nuevas. La app reconoce la versión por el navegador y el modelo de la TV:
-  - **webOS 2 y 3** (TVs 2015–2016): películas y series van en modo fluido.
-  - **webOS 4 en adelante**: la TV reproduce directo; si el audio no es compatible o el video no arranca, pasa sola al modo fluido.
+  - **webOS 1 y 2** (TVs 2014–2015): películas y series van en modo fluido.
+  - **webOS 3 en adelante**: la TV reproduce directo con la dirección final del video; si el audio no es compatible o el video no arranca, pasa sola al modo fluido.
 - **Modo normal**: la TV reproduce el video directamente.
 - **Modo fluido**: el servicio de la app prepara el video para que la TV lo reproduzca sin cortes; convierte el audio que la TV no soporta (E-AC3, AC3) y mantiene la imagen original (1080p o 4K, sin recomprimir).
 - **Idioma y subtítulos** en los dos modos. Solo cambian cuando el usuario los elige; nunca cambian solos.
@@ -37,7 +37,7 @@ El programa `ffmpeg` que usa el modo fluido va dentro del instalador; su licenci
 
 ## Si un video no abre
 
-En el aviso de error está el botón **Probar la TV**: reproduce un video corto que viene dentro de la app, sin internet. Si ese video se ve, la TV está bien y el problema es la conexión con el proveedor en ese momento.
+En el aviso de error está el botón **Diagnóstico**: prueba por separado un video de muestra, el enlace del proveedor, la dirección final, el video que viene dentro de la TV y el modo fluido, y muestra en una pantalla qué funciona y qué no.
 
 ## Actualizaciones
 

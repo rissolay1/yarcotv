@@ -1,5 +1,5 @@
 {
   "version": "1.0.0",
-  "latest": "3.0.0",
-  "notas": "Reproductor nuevo, hecho desde cero. Abre más rápido, adelantar y retroceder ya no traba el video, los canales tienen un respaldo extra y hay un botón «Probar la TV» para saber si falla la TV o el proveedor. Para usar todo, instala el instalador nuevo YarcoTV_3.0.0.ipk (trae el servicio nuevo)."
+  "latest": "3.0.1",
+  "notas": "Arreglo para TVs con webOS 3 en adelante: la app consigue primero la dirección final del video (los proveedores redirigen y a veces se cuelgan) y se la da al reproductor de la TV. En webOS 3 se usa primero el reproductor de la TV y el modo fluido queda de respaldo. Nuevo botón «Diagnóstico» en el aviso de error: prueba cada camino y muestra el resultado."
 }
