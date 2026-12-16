@@ -1,26 +1,33 @@
 # YarcoTV
 
-App para televisores LG con webOS (desde webOS 2.0) que reproduce tu propia lista IPTV (cuenta Xtream o lista M3U): canales en vivo, películas y series, con una interfaz sencilla al estilo Netflix.
+App para televisores LG con webOS (webOS 2 y 3, modelos 2015–2016, y más nuevos) que reproduce tu propia lista IPTV (cuenta Xtream): TV en vivo, películas y series, con un diseño al estilo de las apps de streaming.
 
-Versión actual: **3.0.6** (instalador `instalador/YarcoTV_3.0.5.ipk`; se actualiza sola a la 3.0.6 al abrirla)
+Versión actual: **4.0.0** (instalador `instalador/YarcoTV_4.0.0.ipk`)
+
+## Cómo reproduce
+
+Desde la 4.0 la app se hizo de nuevo y reproduce igual que las apps IPTV comunes (por ejemplo IPTV Smarters): le pasa **el enlace directo** del proveedor al reproductor de la TV. No hay servicio, ni proxy, ni conversión dentro de la TV.
+
+- Cada video se abre en un reproductor nuevo.
+- Mientras el video carga, la app **no le consulta nada a la TV** (en la LG UH6350 con webOS 3.0 eso dejaba el video en 0:00).
+- Los idiomas y subtítulos se piden a la TV unos segundos después de que la imagen ya avanza, y se cambian en «Audio y subtítulos».
+- Si en 75 s la imagen no empieza, sale un aviso con «Reintentar».
+- Canales: se prueba HLS (m3u8) y, si no abre, TS; la app recuerda el que funcionó.
 
 ## Qué trae
 
-- Canales en vivo, películas y series, con búsqueda, "Continuar viendo" y "Mi lista".
-- Funciona en todas las TVs LG con webOS, desde webOS 2.0 hasta las más nuevas. La app reconoce la versión por el navegador y el modelo de la TV:
-  - **webOS 1 y 2** (TVs 2014–2015): películas y series van en modo fluido.
-  - **webOS 3 en adelante**: la TV reproduce directo con la dirección final del video; si el audio no es compatible o el video no arranca, pasa sola al modo fluido.
-- **Modo normal**: la TV reproduce el video directamente.
-- **Modo fluido**: el servicio de la app prepara el video para que la TV lo reproduzca sin cortes; convierte el audio que la TV no soporta (E-AC3, AC3) y mantiene la imagen original (1080p o 4K, sin recomprimir).
-- **Idioma y subtítulos** en los dos modos. Solo cambian cuando el usuario los elige; nunca cambian solos.
-- Audio y subtítulos se eligen en el mismo panel, sin salir de él.
-- Compatible con el control normal y con el puntero del **Magic Remote** (la flecha marca la carátula sin mover las filas; la rueda baja o sube una fila y las flechas laterales pasan las carátulas).
+- Inicio con portada y filas («Continuar viendo», «Mi lista» y categorías).
+- Películas y Series con categorías y cuadrícula; TV en vivo por categorías; búsqueda con teclado en pantalla.
+- Ficha con temporadas y capítulos; «Continuar» y «Desde el inicio».
+- Reproductor: el primer toque de ◀ ▶ solo muestra la barra; los siguientes adelantan o retroceden y la barra muestra a dónde vas; «Atrás» oculta la barra y luego vuelve a la ficha.
+- Varias listas IPTV (las que ya tenías guardadas siguen ahí).
+- Control remoto normal y puntero del Magic Remote.
+- El contenido para adultos está siempre oculto.
 
-## Instalar en la TV
+## Instalar
 
-1. Descarga `instalador/YarcoTV_3.0.5.ipk`.
-2. Instálalo en la TV en modo desarrollador (por ejemplo con webOS Dev Manager o `ares-install`).
-3. Abre YarcoTV e ingresa los datos de tu propia cuenta IPTV.
+1. Descarga `instalador/YarcoTV_4.0.0.ipk` e instálalo en modo desarrollador (webOS Dev Manager o `ares-install`).
+2. Si ya tienes una versión 3.x, la app ofrece la 4.0 sola al abrirla («Instalar ahora»).
 
 La app no trae ninguna cuenta ni lista: cada usuario usa la suya.
 
@@ -28,17 +35,6 @@ La app no trae ninguna cuenta ni lista: cada usuario usa la suya.
 
 | Carpeta | Contenido |
 |---|---|
-| `app/` | Archivos de la app tal como van en la TV |
-| `servicio/` | Servicio de la app (modo fluido con FFmpeg, inicio de sesión con QR y video de prueba) |
-| `codigo/` | Código fuente de la app en cuatro partes; `build.sh` las une en `app/app.js` |
-| `instalador/` | Instalador `.ipk` listo para la TV |
-
-El programa `ffmpeg` que usa el modo fluido va dentro del instalador; su licencia y origen están en `servicio/ffmpeg-*.txt` y `servicio/THIRD_PARTY.txt`.
-
-## Si un video no abre
-
-En el aviso de error está el botón **Diagnóstico**: prueba por separado un video de muestra, el enlace del proveedor, la dirección final, el video que viene dentro de la TV y el modo fluido, y muestra en una pantalla qué funciona y qué no.
-
-## Actualizaciones
-
-La app revisa al iniciar si hay una versión nueva y ofrece instalarla. Los cambios en `app/` llegan así sin reinstalar; los cambios en `servicio/` necesitan instalar el `.ipk` nuevo.
+| `app/` | Archivos de la app tal como van en la TV (también los usa la actualización desde la app) |
+| `codigo/` | Código fuente; `codigo/build.sh` arma `app/app.js` y `codigo/pack.sh` el instalador |
+| `instalador/` | Instalador `.ipk` |

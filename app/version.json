@@ -1,5 +1,5 @@
 {
   "version": "1.0.0",
-  "latest": "3.0.6",
-  "notas": "Si la TV recibe el video pero se queda en 0:00, ya no espera sin fin: a los 35 s prueba el otro camino (reproductor de la TV o modo fluido) y, si tampoco arranca, muestra el aviso con Diagnóstico."
+  "latest": "4.0.0",
+  "notas": "YarcoTV 4.0, hecha desde cero: los videos van directo al reproductor de la TV (como IPTV Smarters), sin servicio ni modo fluido; diseño nuevo; a la TV no se le consulta nada mientras el video carga."
 }

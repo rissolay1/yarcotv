@@ -1,0 +1,225 @@
+/* YarcoTV 4 — estilos. Pensado para LG webOS 2 (WebKit 538) y webOS 3 (Chrome 38):
+   sin flexbox, sin gap, sin object-fit, sin filtros; transiciones solo de transform y opacity
+   con prefijo -webkit-. 1rem = 1/54 del alto de la pantalla (20 px en 1080p). */
+* { box-sizing: border-box; -webkit-box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0b0d; color: #fff;
+  font-family: "LG Smart UI", "Roboto", Arial, sans-serif; -webkit-user-select: none; }
+#app { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; }
+.scr { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; display: none; }
+.scr.on { display: block; }
+.hide { display: none !important; }
+.ell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- barra superior ---------- */
+#nav { position: absolute; left: 0; top: 0; width: 100%; height: 5.2rem; padding: 0 3.2rem; z-index: 20;
+  background: -webkit-linear-gradient(top, rgba(0,0,0,.92), rgba(0,0,0,0)); background: linear-gradient(to bottom, rgba(0,0,0,.92), rgba(0,0,0,0)); }
+#navLogo { position: absolute; left: 3.2rem; top: 1.45rem; font-size: 1.9rem; font-weight: 900; color: #e50914; letter-spacing: .05rem; }
+#navItems { position: absolute; left: 14rem; top: 1.4rem; white-space: nowrap; }
+.nv { display: inline-block; font-size: 1.15rem; padding: .45rem 1rem; margin-right: .4rem; border-radius: 1.2rem; color: #c9c9c9;
+  -webkit-transition: background-color .15s, color .15s; transition: background-color .15s, color .15s; }
+.nv.sel { color: #fff; font-weight: 700; }
+.nv.f { background: #fff; color: #000; }
+#navAcct { position: absolute; right: 3.2rem; top: 1.6rem; font-size: .95rem; color: #9a9a9a; max-width: 22rem; }
+
+/* ---------- vistas del menú principal ---------- */
+.view { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; display: none; }
+.view.on { display: block; }
+
+/* inicio: portada y filas */
+#hero { -webkit-transition: opacity .3s; transition: opacity .3s; position: absolute; left: 0; top: 0; width: 100%; height: 30rem; background-color: #141418;
+  background-size: cover; background-position: center top; }
+#heroShade { position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+  background: -webkit-linear-gradient(left, rgba(11,11,13,.97) 0%, rgba(11,11,13,.75) 38%, rgba(11,11,13,0) 70%);
+  background: linear-gradient(to right, rgba(11,11,13,.97) 0%, rgba(11,11,13,.75) 38%, rgba(11,11,13,0) 70%); }
+#heroShade2 { position: absolute; left: 0; bottom: 0; width: 100%; height: 9rem;
+  background: -webkit-linear-gradient(top, rgba(11,11,13,0), #0b0b0d); background: linear-gradient(to bottom, rgba(11,11,13,0), #0b0b0d); }
+#heroTx { position: absolute; left: 3.2rem; top: 8rem; width: 40rem; -webkit-transition: opacity .25s; transition: opacity .25s; }
+#heroKind { font-size: .9rem; color: #e50914; font-weight: 700; letter-spacing: .2rem; }
+#heroTitle { font-size: 2.9rem; font-weight: 900; line-height: 1.1; margin-top: .4rem; max-height: 6.5rem; overflow: hidden; }
+#heroMeta { font-size: 1rem; color: #bbb; margin-top: .7rem; }
+#heroPlot { font-size: 1.05rem; color: #ddd; margin-top: .7rem; line-height: 1.45; max-height: 4.6rem; overflow: hidden; }
+#heroBtns { margin-top: 1.3rem; white-space: nowrap; }
+
+.btn { display: inline-block; font-size: 1.1rem; font-weight: 700; padding: .7rem 1.6rem; margin-right: .8rem; border-radius: .3rem;
+  background: rgba(109,109,110,.7); color: #fff; -webkit-transition: -webkit-transform .15s, background-color .15s; transition: transform .15s, background-color .15s; }
+.btn.pri { background: #e9e9e9; color: #000; }
+.btn.f { background: #e50914; color: #fff; -webkit-transform: scale(1.08); transform: scale(1.08); }
+.btn .ic { display: inline-block; margin-right: .5rem; }
+
+#rowsWrap { position: absolute; left: 0; top: 0; width: 100%; bottom: 0; overflow: hidden; pointer-events: none; }
+#rows { position: absolute; left: 0; top: 24rem; pointer-events: auto; width: 100%; -webkit-transition: -webkit-transform .28s ease-out; transition: transform .28s ease-out; }
+.row { position: relative; height: 16.6rem; }
+.rowT { position: absolute; left: 3.2rem; top: .3rem; font-size: 1.35rem; font-weight: 700; color: #e5e5e5; }
+.rowS { position: absolute; left: 0; top: 2.6rem; width: 100%; height: 14rem; overflow: hidden; }
+.rowI { position: absolute; left: 3.2rem; top: .6rem; white-space: nowrap; -webkit-transition: -webkit-transform .25s ease-out; transition: transform .25s ease-out; }
+
+/* tarjeta (carátula vertical completa, nunca recortada ni estirada) */
+.cd { position: relative; display: inline-block; vertical-align: top; width: 8.6rem; height: 12.6rem; margin-right: .7rem; border-radius: .35rem;
+  background-color: #1d1d22; -webkit-transition: -webkit-transform .18s ease-out; transition: transform .18s ease-out; }
+.cdI { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-radius: .35rem; background-repeat: no-repeat;
+  background-position: center; background-size: contain; -webkit-background-size: contain; }
+.cdN { position: absolute; left: .5rem; right: .5rem; bottom: .55rem; font-size: .85rem; line-height: 1.15; color: #ddd; text-align: center;
+  max-height: 3.1rem; overflow: hidden; white-space: normal; }
+.cd.img .cdN { display: none; }
+.cd.f { -webkit-transform: scale(1.12); transform: scale(1.12); z-index: 3; box-shadow: 0 0 0 .2rem #fff, 0 .6rem 1.6rem rgba(0,0,0,.8); }
+.cd.f .cdN { display: block; left: 0; right: 0; bottom: -2.3rem; color: #fff; font-weight: 700; }
+.cdP { position: absolute; left: .4rem; right: .4rem; bottom: .4rem; height: .3rem; background: rgba(255,255,255,.3); border-radius: .2rem; }
+.cdP i { display: block; height: 100%; background: #e50914; border-radius: .2rem; }
+.wide.cd { width: 15rem; height: 8.6rem; }
+.wide .cdI { background-size: cover; -webkit-background-size: cover; }
+
+/* catálogo de películas / series: categorías + cuadrícula */
+.cats { position: absolute; left: 3.2rem; top: 6rem; width: 18rem; bottom: 1.5rem; overflow: hidden; }
+.catsI { position: absolute; left: 0; top: 0; width: 100%; -webkit-transition: -webkit-transform .2s ease-out; transition: transform .2s ease-out; }
+.ct { height: 2.9rem; line-height: 2.9rem; padding: 0 1rem; font-size: 1.1rem; color: #bdbdbd; border-radius: .35rem; }
+.ct.sel { color: #fff; font-weight: 700; }
+.ct.sel:before { content: ""; display: inline-block; width: .3rem; height: 1.2rem; background: #e50914; margin-right: .6rem; vertical-align: -.15rem; }
+.ct.f { background: #fff; color: #000; }
+.grid { position: absolute; left: 22.5rem; top: 6rem; right: 1rem; bottom: 0; overflow: hidden; }
+.gridI { position: absolute; left: 0; top: 0; width: 100%; -webkit-transition: -webkit-transform .25s ease-out; transition: transform .25s ease-out; }
+.grid .cd { position: absolute; margin: 0; }
+.gridH { position: absolute; left: 22.5rem; top: 6.2rem; font-size: 1.1rem; color: #999; }
+.empty { position: absolute; left: 22.5rem; top: 9rem; font-size: 1.2rem; color: #999; }
+
+/* TV en vivo */
+.chs { position: absolute; left: 22.5rem; top: 6rem; width: 40rem; bottom: 1rem; overflow: hidden; }
+.chsI { position: absolute; left: 0; top: 0; width: 100%; -webkit-transition: -webkit-transform .2s ease-out; transition: transform .2s ease-out; }
+.ch { position: relative; height: 4.2rem; padding-left: 5.4rem; border-radius: .4rem; }
+.chL { position: absolute; left: .6rem; top: .5rem; width: 4.2rem; height: 3.2rem; background-repeat: no-repeat; background-position: center;
+  background-size: contain; -webkit-background-size: contain; }
+.chN { font-size: 1.2rem; line-height: 4.2rem; color: #ddd; padding-right: 1rem; }
+.ch.f { background: #fff; }
+.ch.f .chN { color: #000; font-weight: 700; }
+.liveSide { position: absolute; left: 64rem; top: 6rem; right: 3.2rem; font-size: 1.1rem; color: #aaa; line-height: 1.5; }
+.liveSide b { display: block; font-size: 1.6rem; color: #fff; margin-bottom: .6rem; }
+
+/* búsqueda */
+#kb { position: absolute; left: 3.2rem; top: 6rem; width: 26rem; }
+#kbIn { height: 3.2rem; line-height: 3.2rem; font-size: 1.4rem; padding: 0 1rem; background: #1e1e24; border-radius: .35rem; margin-bottom: 1rem; color: #fff; }
+#kbIn.ph { color: #777; }
+.k { display: inline-block; width: 3.4rem; height: 2.9rem; line-height: 2.9rem; text-align: center; font-size: 1.2rem; margin: 0 .3rem .3rem 0;
+  background: #1e1e24; border-radius: .3rem; color: #ddd; }
+.k.wd { width: 7.1rem; font-size: 1rem; }
+.k.f { background: #fff; color: #000; font-weight: 700; }
+#srch .grid { left: 31.5rem; top: 8.6rem; }
+#srch .gridH, #srch .empty { left: 31.5rem; }
+
+/* ajustes */
+.setL { position: absolute; left: 3.2rem; top: 6.5rem; width: 50rem; }
+.st { height: 3.6rem; line-height: 3.6rem; padding: 0 1.4rem; font-size: 1.25rem; border-radius: .4rem; color: #ddd; position: relative; }
+.st .v { position: absolute; right: 1.4rem; top: 0; color: #999; font-size: 1.05rem; max-width: 26rem; }
+.st.f { background: #fff; color: #000; }
+.st.f .v { color: #444; }
+.setH { font-size: 1rem; color: #e50914; font-weight: 700; letter-spacing: .15rem; margin: 1.2rem 0 .4rem 1.4rem; }
+
+/* ---------- ficha ---------- */
+#det { background: #0b0b0d; }
+#detBg { position: absolute; right: 0; top: 0; width: 70%; height: 100%; background-size: cover; background-position: center top; background-color: #141418; }
+#detShade { position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+  background: -webkit-linear-gradient(left, #0b0b0d 0%, #0b0b0d 30%, rgba(11,11,13,.8) 50%, rgba(11,11,13,.2) 100%);
+  background: linear-gradient(to right, #0b0b0d 0%, #0b0b0d 30%, rgba(11,11,13,.8) 50%, rgba(11,11,13,.2) 100%); }
+#detPo { position: absolute; left: 3.2rem; top: 4rem; width: 13rem; height: 19rem; border-radius: .4rem; background-color: #1d1d22;
+  background-repeat: no-repeat; background-position: center; background-size: contain; -webkit-background-size: contain; }
+#detTx { position: absolute; left: 18.4rem; top: 4rem; width: 44rem; }
+#detTitle { font-size: 2.5rem; font-weight: 900; line-height: 1.1; max-height: 5.6rem; overflow: hidden; }
+#detMeta { font-size: 1.05rem; color: #bbb; margin-top: .7rem; }
+#detMeta .r { color: #46d369; font-weight: 700; margin-right: 1rem; }
+#detPlot { font-size: 1.1rem; color: #ddd; margin-top: .8rem; line-height: 1.45; max-height: 6.4rem; overflow: hidden; }
+#detCast { font-size: .95rem; color: #999; margin-top: .6rem; max-height: 2.8rem; overflow: hidden; line-height: 1.4; }
+#detBtns { position: absolute; left: 18.4rem; top: 21rem; white-space: nowrap; }
+#detSeas { position: absolute; left: 3.2rem; top: 26.2rem; right: 0; white-space: nowrap; overflow: hidden; height: 3rem; }
+.sn { display: inline-block; font-size: 1.1rem; padding: .5rem 1.2rem; margin-right: .5rem; border-radius: 1.4rem; color: #bbb; background: rgba(255,255,255,.08); }
+.sn.sel { color: #fff; font-weight: 700; background: rgba(229,9,20,.55); }
+.sn.f { background: #fff; color: #000; }
+#detEpsW { position: absolute; left: 0; top: 30rem; width: 100%; height: 20rem; overflow: hidden; }
+#detEps { position: absolute; left: 3.2rem; top: .6rem; white-space: nowrap; -webkit-transition: -webkit-transform .25s ease-out; transition: transform .25s ease-out; }
+.ep { position: relative; display: inline-block; vertical-align: top; width: 17rem; height: 15.5rem; margin-right: .9rem; border-radius: .4rem;
+  background: #17171b; -webkit-transition: -webkit-transform .18s; transition: transform .18s; white-space: normal; }
+.epI { height: 9.4rem; border-radius: .4rem .4rem 0 0; background-color: #222228; background-size: cover; -webkit-background-size: cover; background-position: center; position: relative; }
+.epN { position: absolute; left: .6rem; top: .5rem; font-size: 1.6rem; font-weight: 900; color: rgba(255,255,255,.85); }
+.epT { font-size: 1.05rem; font-weight: 700; padding: .5rem .7rem 0; }
+.epD { font-size: .85rem; color: #999; padding: .25rem .7rem 0; line-height: 1.3; max-height: 2.3rem; overflow: hidden; }
+.ep .cdP { bottom: auto; top: 8.7rem; }
+.ep.f { -webkit-transform: scale(1.06); transform: scale(1.06); box-shadow: 0 0 0 .2rem #fff; z-index: 2; }
+
+/* ---------- reproductor ---------- */
+#pl { background: #000; }
+#vbox { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+#vbox video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: #000; }
+#plSpin { position: absolute; left: 0; top: 44%; width: 100%; text-align: center; z-index: 5; }
+.spn { display: inline-block; width: 3.4rem; height: 3.4rem; border-radius: 50%; border: .3rem solid rgba(255,255,255,.18); border-top-color: #e50914;
+  -webkit-animation: spn 0.9s linear infinite; animation: spn 0.9s linear infinite; }
+@-webkit-keyframes spn { from { -webkit-transform: rotate(0deg); } to { -webkit-transform: rotate(360deg); } }
+@keyframes spn { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+#plSpinTx { font-size: 1.15rem; color: #ddd; margin-top: 1rem; text-shadow: 0 0 .4rem #000; }
+#hud { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 6; opacity: 1;
+  -webkit-transition: opacity .25s; transition: opacity .25s; }
+#hud.off { opacity: 0; }
+#hudTop { position: absolute; left: 0; top: 0; width: 100%; height: 9rem; padding: 2.2rem 3.2rem;
+  background: -webkit-linear-gradient(top, rgba(0,0,0,.85), rgba(0,0,0,0)); background: linear-gradient(to bottom, rgba(0,0,0,.85), rgba(0,0,0,0)); }
+#hudT { font-size: 1.8rem; font-weight: 900; }
+#hudS { font-size: 1.1rem; color: #ccc; margin-top: .3rem; }
+#hudBot { position: absolute; left: 0; bottom: 0; width: 100%; height: 14rem; padding: 0 3.2rem;
+  background: -webkit-linear-gradient(top, rgba(0,0,0,0), rgba(0,0,0,.92)); background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.92)); }
+#bar { position: absolute; left: 3.2rem; right: 3.2rem; top: 5.2rem; height: .45rem; background: rgba(255,255,255,.25); border-radius: .3rem; }
+#bar.f { height: .7rem; top: 5.1rem; }
+#barB { position: absolute; left: 0; top: 0; height: 100%; background: rgba(255,255,255,.35); border-radius: .3rem; }
+#barF { position: absolute; left: 0; top: 0; height: 100%; background: #e50914; border-radius: .3rem; }
+#barK { position: absolute; top: 50%; width: 1.3rem; height: 1.3rem; margin: -.65rem 0 0 -.65rem; border-radius: 50%; background: #e50914; display: none; }
+#bar.f #barK { display: block; box-shadow: 0 0 0 .25rem rgba(255,255,255,.9); }
+#barTip { position: absolute; bottom: 1.4rem; font-size: 1.2rem; font-weight: 700; background: rgba(0,0,0,.8); padding: .25rem .6rem; border-radius: .3rem;
+  margin-left: -2.6rem; width: 5.2rem; text-align: center; display: none; }
+#barTip.on { display: block; }
+#hudT1 { position: absolute; left: 3.2rem; top: 6.3rem; font-size: 1.05rem; color: #ddd; }
+#hudT2 { position: absolute; right: 3.2rem; top: 6.3rem; font-size: 1.05rem; color: #ddd; }
+#hudBtns { position: absolute; left: 3.2rem; top: 8.9rem; white-space: nowrap; }
+#hudBtns .btn { font-size: 1.05rem; padding: .6rem 1.3rem; background: rgba(255,255,255,.14); }
+#hudBtns .btn.f { background: #fff; color: #000; }
+#liveTag { display: inline-block; font-size: .85rem; font-weight: 700; background: #e50914; padding: .15rem .5rem; border-radius: .2rem; margin-right: .7rem; vertical-align: .2rem; }
+#plMsg { position: absolute; left: 50%; top: 50%; width: 46rem; margin-left: -23rem; margin-top: -8rem; z-index: 8; background: rgba(20,20,24,.97);
+  border-radius: .6rem; padding: 2rem 2.4rem; display: none; }
+#plMsg.on { display: block; }
+#plMsg h2 { font-size: 1.6rem; margin-bottom: .8rem; }
+#plMsg p { font-size: 1.1rem; color: #ccc; line-height: 1.45; margin-bottom: 1.4rem; }
+#plMsg .btn { background: rgba(255,255,255,.14); }
+#plMsg .btn.f { background: #fff; color: #000; }
+#nextCard { position: absolute; right: 3.2rem; bottom: 15rem; z-index: 7; background: rgba(20,20,24,.95); border-radius: .5rem; padding: 1rem 1.4rem;
+  font-size: 1.1rem; display: none; }
+#nextCard.on { display: block; }
+
+/* ---------- ventana de opciones (idioma, listas, etc.) ---------- */
+#pop { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 30; background: rgba(0,0,0,.65); display: none; }
+#pop.on { display: block; }
+#popBox { position: absolute; left: 50%; top: 50%; width: 44rem; margin-left: -22rem; background: #18181d; border-radius: .7rem; padding: 1.8rem 2rem 1.4rem; }
+#popT { font-size: 1.6rem; font-weight: 900; margin-bottom: .4rem; }
+#popS { font-size: 1.05rem; color: #aaa; margin-bottom: 1rem; line-height: 1.4; }
+#popL { position: relative; overflow: hidden; }
+#popLI { position: relative; -webkit-transition: -webkit-transform .2s; transition: transform .2s; }
+.po { height: 3.3rem; line-height: 3.3rem; padding: 0 1.2rem; font-size: 1.25rem; border-radius: .4rem; color: #ddd; }
+.po.hd { color: #e50914; font-size: .95rem; font-weight: 700; letter-spacing: .15rem; height: 2.6rem; line-height: 2.9rem; }
+.po.sel:after { content: "  \2713"; color: #46d369; font-weight: 700; }
+.po.f { background: #fff; color: #000; }
+.po.f.sel:after { color: #0a8a2a; }
+
+/* ---------- acceso (agregar lista) ---------- */
+#login { background: #0b0b0d; }
+#lgBox { position: absolute; left: 50%; top: 50%; width: 46rem; margin-left: -23rem; margin-top: -15rem; }
+#lgLogo { font-size: 3rem; font-weight: 900; color: #e50914; }
+#lgSub { font-size: 1.15rem; color: #aaa; margin: .6rem 0 1.6rem; line-height: 1.4; }
+.inp { display: block; width: 100%; height: 3.4rem; font-size: 1.3rem; padding: 0 1rem; margin-bottom: .9rem; background: #1e1e24; color: #fff;
+  border: .15rem solid #1e1e24; border-radius: .35rem; outline: none; }
+.inp.f { border-color: #fff; }
+#lgMsg { font-size: 1.1rem; color: #ff6b6b; min-height: 1.6rem; margin: .3rem 0 .9rem; }
+#lgBtns { white-space: nowrap; }
+
+/* ---------- aviso corto ---------- */
+#toast { position: absolute; left: 50%; bottom: 3rem; width: 50rem; margin-left: -25rem; text-align: center; z-index: 40; display: none; }
+#toast span { display: inline-block; background: rgba(30,30,36,.96); color: #fff; font-size: 1.15rem; padding: .8rem 1.6rem; border-radius: .4rem; line-height: 1.4; }
+#toast.on { display: block; }
+
+/* cargando una vista */
+.ld { position: absolute; left: 22.5rem; top: 9rem; font-size: 1.2rem; color: #999; }
+#boot2 { position: absolute; left: 0; top: 46%; width: 100%; text-align: center; font-size: 1.2rem; color: #888; }
+
+/* puntero del Magic Remote: las tarjetas no se agrandan al pasar, para que no tiemble */
+.ptr .cd.f { -webkit-transform: scale(1.06); transform: scale(1.06); }

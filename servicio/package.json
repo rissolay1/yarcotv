@@ -1,6 +1,0 @@
-{
-  "name": "com.yarcotv.app.service",
-  "version": "3.0.0",
-  "description": "YarcoTV phone link and video proxy",
-  "main": "service.js"
-}

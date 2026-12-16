@@ -1,5 +1,0 @@
-FFmpeg 7.0.2 (static build for armhf by John Van Sickle, https://johnvansickle.com/ffmpeg/)
-License: GNU General Public License version 3 (see ffmpeg-LICENSE.txt).
-Source code: https://ffmpeg.org/releases/ffmpeg-7.0.2.tar.xz
-SHA-256 of ffmpeg-7.0.2-armhf-static.tar.xz: 7d41f558cb1f3395b313f8ceabed78b3731c79a0962abf405ebb5cd393e93991
-YarcoTV runs it unmodified, as a separate program, only to remux video inside the TV.
