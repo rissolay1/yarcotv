@@ -4,8 +4,12 @@
      A la TV no se le consulta nada hasta que la imagen ya avanza. */
   var PL = null, V = null;
   var PLS = { el: null };
+  /* tipo MIME según la extensión del enlace: ayuda al reproductor de la TV a elegir su decodificador */
+  var MIMES = { m3u8: 'application/vnd.apple.mpegurl', ts: 'video/mp2t', mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/mp4',
+    mkv: 'video/x-matroska', webm: 'video/webm', avi: 'video/x-msvideo' };
+  function mimeOf(url) { var m = /\.([a-z0-9]{2,4})(\?|#|$)/i.exec(String(url || '')); return m ? MIMES[m[1].toLowerCase()] || '' : ''; }
   function vidNew() {
-    vidKill();
+    destruirReproductor();
     var box = $('vbox'); V = document.createElement('video');
     V.setAttribute('preload', 'auto');
     var evs = ['loadedmetadata', 'canplay', 'playing', 'pause', 'play', 'waiting', 'timeupdate', 'ended', 'error', 'progress'];
@@ -13,12 +17,34 @@
     box.appendChild(V);
     return V;
   }
-  function vidKill() {
+  /* pone el enlace con <source type="...">. Si el navegador dice que no conoce ese tipo
+     (canPlayType vacío), se deja sin "type": así nunca se salta el video por la etiqueta. */
+  function vidSource(v, url) {
+    var type = mimeOf(url), can = '';
+    try { can = type ? v.canPlayType(type) : ''; } catch (e) {}
+    /* solo en PC: si no hay HLS nativo y la página trae hls.js, se usa como respaldo */
+    if (!IS_TV && type === MIMES.m3u8 && !can && window.Hls && window.Hls.isSupported && window.Hls.isSupported()) {
+      try { PL.hls = new window.Hls(); PL.hls.loadSource(url); PL.hls.attachMedia(v); return; } catch (e2) { PL.hls = null; }
+    }
+    var src = document.createElement('source');
+    src.setAttribute('src', url);
+    if (type && can) { src.setAttribute('type', type); }
+    src.addEventListener('error', function () { if (V === v) { onVid('error'); } }, false);
+    v.appendChild(src);
+    try { v.load(); } catch (e3) {}
+  }
+  /* OBLIGATORIO antes de cambiar de canal o película y al salir: libera el búfer del
+     reproductor de la TV (sin esto las TVs antiguas se quedan sin memoria y se reinician). */
+  function destruirReproductor() {
     if (PL && PL.tb) { try { PL.tb.cancel(); } catch (e) {} PL.tb = null; }
+    if (PL && PL.hls) { try { PL.hls.destroy(); } catch (e0) {} PL.hls = null; }
+    SUBS.cues = []; SUBS.i = 0; SUBS.on = -1; subShow('');
     if (!V) { return; }
     var v = V; V = null;
-    try { v.pause(); } catch (e) {}
-    try { v.removeAttribute('src'); v.load(); } catch (e2) {}
+    try { v.pause(); } catch (e1) {}
+    try { v.removeAttribute('src'); } catch (e2) {}
+    while (v.firstChild) { v.removeChild(v.firstChild); }
+    try { v.load(); } catch (e3) {}
     if (v.parentNode) { v.parentNode.removeChild(v); }
   }
   function plState(it, opts) {
@@ -33,6 +59,8 @@
     var h = histPos(it);
     PL.start = resume && h && !h.done && h.pos > 30 ? h.pos : 0;
     PL.urls = [vodUrl(it)];
+    var inf = it.k === 'movie' ? INFO['v' + it.id] : null;
+    subsPrepare(inf && inf.subs);
     showScreen(PLS);
     plOpen(0, PL.start);
   }
@@ -42,11 +70,12 @@
     plState(ch, { list: list, idx: idx || 0, from: from });
     var f = liveFormats(); PL.fmts = f;
     PL.urls = [liveUrl(ch, f[0]), liveUrl(ch, f[1])];
+    subsPrepare(null);
     showScreen(PLS);
     plOpen(0, 0);
   }
   PLS.enter = function () { hudBuild(); hudShow(); };
-  PLS.leave = function () { if (PL) { plSave(); clearInterval(PL.wd); clearTimeout(PL.hudT); clearTimeout(PL.seekT); } vidKill(); cls($('plMsg'), 'on', false); };
+  PLS.leave = function () { if (PL) { plSave(); clearInterval(PL.wd); clearTimeout(PL.hudT); clearTimeout(PL.seekT); } destruirReproductor(); SUBS.list = []; cls($('plMsg'), 'on', false); };
   function plExit() {
     var from = PL ? PL.from : 'main', it = PL && PL.it, PLsaved = PL;
     plSave();
@@ -60,13 +89,12 @@
   function plOpen(n, at) {
     var seq = ++PL.seq;
     PL.ui = n; PL.started = false; PL.seekTo = at || 0; PL.seekDone = !at; PL.openAt = now(); PL.c0 = -1; PL.gotMeta = false;
-    PL.stalls = PL.stalls || 0; PL.tasked = false; PL.userPause = false;
+    PL.stalls = PL.stalls || 0; PL.tasked = false; PL.userPause = false; PL.metaRead = false; PL.html = { audio: [], subs: [] };
     cls($('plMsg'), 'on', false); spin(true, PL.live ? 'Abriendo el canal…' : 'Cargando…');
     var v = vidNew();
     setTimeout(function () {
       if (!PL || PL.seq !== seq || V !== v) { return; }
-      v.src = PL.urls[n];
-      try { v.load(); } catch (e) {}
+      vidSource(v, PL.urls[n]);
       vPlay();
     }, 120);
     clearInterval(PL.wd);
@@ -78,6 +106,7 @@
 
   function onVid(n) {
     if (!PL) { return; }
+    if (n === 'loadedmetadata' && !PL.metaRead) { PL.metaRead = true; htmlTracks(); }
     if (n === 'loadedmetadata' || n === 'canplay') {
       PL.gotMeta = true;
       if (!PL.seekDone && PL.seekTo > 0) { PL.seekDone = true; try { V.currentTime = PL.seekTo; } catch (e) { PL.seekDone = false; } }
@@ -85,7 +114,7 @@
     } else if (n === 'playing') { if (PL.started) { spin(false); } hudPaint(); }
     else if (n === 'waiting') { if (PL.started && !PL.seeking) { spin(true, ''); } }
     else if (n === 'pause' || n === 'play') { hudPaint(); }
-    else if (n === 'timeupdate') { if (PL.hud) { barPaint(); } }
+    else if (n === 'timeupdate') { if (PL.hud) { barPaint(); } subTick(); }
     else if (n === 'ended') { plEnded(); }
     else if (n === 'error') {
       var code = V && V.error ? V.error.code : 0;
@@ -124,6 +153,7 @@
   function started() {
     PL.started = true; PL.lastC = V.currentTime; PL.lastAt = now(); PL.okAt = now();
     spin(false); hudPaint(); hudLater();
+    if (PL.subX && PL.subX.how === 'ext') { subUse(PL.subX.k); }
     if (PL.live && PL.fmts) { store.set('v4_liveauto_' + SRC, PL.fmts[PL.ui]); }
     /* recién ahora se pregunta a la TV por idiomas y subtítulos */
     var seq = PL.seq;
@@ -133,7 +163,7 @@
     if (!PL) { return; }
     clearInterval(PL.wd);
     if (PL.live && PL.ui === 0 && PL.urls[1]) { plOpen(1, 0); spin(true, 'Probando el canal en otro formato…'); return; }
-    vidKill(); spin(false);
+    destruirReproductor(); spin(false);
     msg(PL.live ? 'Este canal no abrió' : 'No se pudo reproducir', 'Motivo: ' + why + '. Puede ser que el proveedor esté lento o caído en este momento.',
       [{ t: 'Reintentar', ok: function () { PL.stalls = 0; plOpen(PL.live ? 0 : 0, PL.resumeAt || PL.seekTo || 0); } }, { t: 'Volver', ok: plExit }]);
   }
@@ -234,7 +264,7 @@
     if (d && PL.accBase + PL.acc > d - 5) { PL.acc = d - 5 - PL.accBase; }
     if (PL.accBase + PL.acc < 0) { PL.acc = -PL.accBase; }
     hudShow(true); barPaint();
-    clearTimeout(PL.seekT); PL.seekT = setTimeout(function () { var goal = PL.accBase + PL.acc; PL.acc = 0; seekTo(goal); hudLater(); }, 900);
+    clearTimeout(PL.seekT); PL.seekT = setTimeout(function () { var goal = PL.accBase + PL.acc; PL.acc = 0; seekTo(goal); hudLater(); }, 400);
   }
   function seekTo(s) {
     if (!V || !PL.started) { return; }
@@ -318,34 +348,110 @@
       for (i = 0; i < s.length; i++) { PL.tr.subs.push(langName(s[i].language, i, 's')); }
     });
   }
+  /* pistas que el navegador ya conoce al llegar los datos (loadedmetadata): se leen sin consultar a la TV.
+     Los subtítulos internos quedan en 'hidden': precargados y listos para mostrarse al instante. */
+  function htmlTracks() {
+    if (!V || !PL) { return; }
+    var a = V.audioTracks, t = V.textTracks, i;
+    PL.html = { audio: [], subs: [] };
+    try { for (i = 0; a && i < a.length; i++) { PL.html.audio.push(langName(a[i].language || a[i].label, i, 'a')); if (a[i].enabled) { PL.aSel = i; } } } catch (e) {}
+    try { for (i = 0; t && i < t.length; i++) { if (t[i].kind === 'subtitles' || t[i].kind === 'captions') { t[i].mode = 'hidden'; PL.html.subs.push({ i: i, n: langName(t[i].language || t[i].label, PL.html.subs.length, 's') }); } } } catch (e2) {}
+  }
+
+  /* ---------- subtítulos externos (.srt / .vtt): se bajan en segundo plano y se dibujan encima ---------- */
+  var SUBS = { list: [], cues: [], i: 0, on: -1, last: '' };
+  function srtTime(x) { var m = /(\d+):(\d{2}):(\d{2})[,.](\d{1,3})/.exec(x) || /(\d{2}):(\d{2})[,.](\d{1,3})/.exec(x); if (!m) { return -1; } return m.length === 5 ? +m[1] * 3600 + +m[2] * 60 + +m[3] + +('0.' + m[4]) : +m[1] * 60 + +m[2] + +('0.' + m[3]); }
+  function subParse(txt) {
+    var out = [], blocks = String(txt || '').replace(/\r/g, '').replace(/^﻿/, '').split(/\n\s*\n/), b, L, j, tt;
+    for (var i = 0; i < blocks.length; i++) {
+      L = blocks[i].split('\n'); j = 0;
+      while (j < L.length && L[j].indexOf('-->') < 0) { j++; }
+      if (j >= L.length) { continue; }
+      tt = L[j].split('-->'); b = { start: srtTime(tt[0]), end: srtTime(tt[1]) };
+      b.text = L.slice(j + 1).join('\n').replace(/<[^>]+>/g, '').replace(/\{[^}]*\}/g, '').replace(/^\s+|\s+$/g, '');
+      if (b.start >= 0 && b.end > b.start && b.text) { out.push(b); }
+    }
+    out.sort(function (x, y) { return x.start - y.start; });
+    return out;
+  }
+  /* al abrir la película se bajan los subtítulos externos que traiga la lista (si trae) */
+  function subsPrepare(list) {
+    SUBS.list = [];
+    for (var i = 0; list && i < list.length; i++) {
+      (function (s, idx) {
+        var it = { n: langName(s.lang, idx, 's') + ' (externo)', url: s.url, cues: null };
+        SUBS.list.push(it);
+        http(s.url, 20000, function (t) { it.cues = subParse(t); }, function () { it.cues = []; });
+      }(list[i], i));
+    }
+  }
+  function subUse(k) {
+    SUBS.on = k; SUBS.i = 0;
+    SUBS.cues = k >= 0 && SUBS.list[k] ? SUBS.list[k].cues || [] : [];
+    if (k >= 0 && SUBS.list[k] && !SUBS.list[k].cues) { var w = setInterval(function () { if (SUBS.on !== k) { clearInterval(w); return; } if (SUBS.list[k].cues) { SUBS.cues = SUBS.list[k].cues; clearInterval(w); } }, 500); }
+    subShow(''); subTick();
+  }
+  function subShow(t) { if (SUBS.last === t) { return; } SUBS.last = t; var b = $('subBox'); if (!b) { return; } b.innerHTML = t ? '<span>' + esc(t).replace(/\n/g, '<br>') + '</span>' : ''; }
+  function subTick() {
+    if (SUBS.on < 0 || !V || !SUBS.cues.length) { return; }
+    var c = V.currentTime || 0, C = SUBS.cues, i = SUBS.i;
+    if (i >= C.length || C[i].start > c) { i = 0; }
+    while (i < C.length - 1 && C[i].end < c) { i++; }
+    SUBS.i = i;
+    subShow(C[i] && C[i].start <= c && C[i].end >= c ? C[i].text : '');
+  }
+
+  /* ---------- menú de audio y subtítulos (el video sigue reproduciéndose detrás) ---------- */
   function tracksMenu() {
-    var T = PL.tr, o = [], i, ha = V && V.audioTracks, isTv = typeof PalmServiceBridge !== 'undefined' && PL.mid;
-    var aList = T.audio.slice(0), sList = T.subs.slice(0), guess = false;
-    if (!aList.length && ha && ha.length) { for (i = 0; i < ha.length; i++) { aList.push(langName(ha[i].language, i, 'a')); } }
-    if (!aList.length && isTv) { aList = ['Audio 1', 'Audio 2', 'Audio 3']; guess = true; }
-    if (!sList.length && isTv && guess) { sList = ['Subtítulo 1', 'Subtítulo 2']; }
+    var T = PL.tr, H = PL.html || { audio: [], subs: [] }, o = [], i, isTv = typeof PalmServiceBridge !== 'undefined' && PL.mid;
+    var aList = [], aMode = 'tv', guess = false;
+    if (H.audio.length > 1 || (H.audio.length && !T.audio.length)) { aList = H.audio.slice(0); aMode = 'html'; }
+    else if (T.audio.length) { aList = T.audio.slice(0); }
+    else if (isTv) { aList = ['Audio 1', 'Audio 2', 'Audio 3']; guess = true; }
     o.push({ t: 'AUDIO', hd: true });
-    if (!aList.length) { o.push({ t: 'Original (la TV no informó otros idiomas)', sel: true }); }
-    for (i = 0; i < aList.length; i++) { (function (i) { o.push({ t: aList[i], sel: (PL.aSel || 0) === i, ok: function () { setAudio(i, aList[i]); } }); }(i)); }
+    if (!aList.length) { o.push({ t: 'Original', sel: true }); }
+    for (i = 0; i < aList.length; i++) { (function (i) { o.push({ t: aList[i], sel: (PL.aSel || 0) === i && !PL.altOn, ok: function () { setAudio(i, aList[i], aMode); } }); }(i)); }
+    /* otro idioma que la lista da como otro enlace: se cambia guardando el minuto */
+    var alts = PL.it.alts || [];
+    for (i = 0; i < alts.length; i++) { (function (a) { o.push({ t: a.name + ' (otro enlace)', sel: PL.altOn === a.url, ok: function () { cambiarFuente(a.url); } }); }(alts[i])); }
     o.push({ t: 'SUBTÍTULOS', hd: true });
     o.push({ t: 'Desactivados', sel: PL.sSel == null, ok: function () { setSub(null); } });
-    for (i = 0; i < sList.length; i++) { (function (i) { o.push({ t: sList[i], sel: PL.sSel === i, ok: function () { setSub(i, sList[i]); } }); }(i)); }
+    var sList = [];
+    for (i = 0; i < H.subs.length; i++) { sList.push({ n: H.subs[i].n, how: 'html', k: H.subs[i].i }); }
+    if (!H.subs.length) { for (i = 0; i < T.subs.length; i++) { sList.push({ n: T.subs[i], how: 'tv', k: i }); } }
+    if (!sList.length && guess) { sList.push({ n: 'Subtítulo 1', how: 'tv', k: 0 }); sList.push({ n: 'Subtítulo 2', how: 'tv', k: 1 }); }
+    for (i = 0; i < SUBS.list.length; i++) { sList.push({ n: SUBS.list[i].n, how: 'ext', k: i }); }
+    for (i = 0; i < sList.length; i++) { (function (x, i) { o.push({ t: x.n, sel: PL.sSel === i, ok: function () { setSub(i, x); } }); }(sList[i], i)); }
     pop('Audio y subtítulos', guess ? 'La TV no dio los nombres de los idiomas: prueba los números.' : (PL.started ? '' : 'Espera a que empiece el video.'), o);
   }
-  function setAudio(i, name) {
-    PL.aSel = i;
-    if (PL.mid && typeof PalmServiceBridge !== 'undefined') {
+  /* cambio de idioma sin recargar el enlace ni perder lo cargado */
+  function setAudio(i, name, mode) {
+    PL.aSel = i; PL.altOn = null;
+    if (mode === 'html' && V && V.audioTracks) {
+      for (var j = 0; j < V.audioTracks.length; j++) { try { V.audioTracks[j].enabled = j === i; } catch (e) {} }
+    } else if (PL.mid && typeof PalmServiceBridge !== 'undefined') {
       luna('luna://com.webos.media/selectTrack', { type: 'audio', index: i, mediaId: PL.mid });
       /* la TV aplica el audio nuevo al moverse un poco */
-      var c = V.currentTime; setTimeout(function () { try { if (V) { V.currentTime = Math.max(0, c - 1); } } catch (e) {} }, 300);
-    } else if (V && V.audioTracks) { for (var j = 0; j < V.audioTracks.length; j++) { try { V.audioTracks[j].enabled = j === i; } catch (e2) {} } }
+      var c = V.currentTime; setTimeout(function () { try { if (V) { V.currentTime = Math.max(0, c - 1); } } catch (e2) {} }, 300);
+    }
     toast('Audio: ' + name);
   }
-  function setSub(i, name) {
-    PL.sSel = i;
-    if (PL.mid && typeof PalmServiceBridge !== 'undefined') {
-      if (i == null) { luna('luna://com.webos.media/setSubtitleEnable', { enable: false, mediaId: PL.mid }); }
-      else { luna('luna://com.webos.media/setSubtitleEnable', { enable: true, mediaId: PL.mid }); luna('luna://com.webos.media/selectTrack', { type: 'text', index: i, mediaId: PL.mid }); }
-    } else if (V && V.textTracks) { for (var j = 0; j < V.textTracks.length; j++) { try { V.textTracks[j].mode = j === i ? 'showing' : 'disabled'; } catch (e) {} } }
-    toast(i == null ? 'Subtítulos desactivados' : 'Subtítulos: ' + name);
+  function setSub(i, x) {
+    PL.sSel = i; PL.subX = x || null;
+    var t = V && V.textTracks, j;
+    try { for (j = 0; t && j < t.length; j++) { if (t[j].mode === 'showing') { t[j].mode = 'hidden'; } } } catch (e) {}
+    if (SUBS.on >= 0) { subUse(-1); }
+    if (PL.mid && typeof PalmServiceBridge !== 'undefined' && (i == null || x.how !== 'tv')) { luna('luna://com.webos.media/setSubtitleEnable', { enable: false, mediaId: PL.mid }); }
+    if (i == null) { toast('Subtítulos desactivados'); return; }
+    if (x.how === 'html') { try { t[x.k].mode = 'showing'; } catch (e2) {} }
+    else if (x.how === 'ext') { subUse(x.k); }
+    else if (PL.mid) { luna('luna://com.webos.media/setSubtitleEnable', { enable: true, mediaId: PL.mid }); luna('luna://com.webos.media/selectTrack', { type: 'text', index: x.k, mediaId: PL.mid }); }
+    toast('Subtítulos: ' + x.n);
+  }
+  /* otro enlace (por ejemplo, el mismo título en otro idioma): se guarda el minuto y se retoma al cargar */
+  function cambiarFuente(url) {
+    if (!V || !PL) { return; }
+    var at = V.currentTime || 0;
+    PL.altOn = url; PL.urls = [url];
+    plOpen(0, at);
   }

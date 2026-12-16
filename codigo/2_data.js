@@ -88,9 +88,22 @@
       var i = (d && d.info) || {}, m = (d && d.movie_data) || {};
       var r = { plot: i.plot || i.description || '', year: String(i.releasedate || i.release_date || '').slice(0, 4), genre: i.genre || '',
         dur: i.duration || '', cast: i.cast || i.actors || '', director: i.director || '', rating: i.rating || it.rating || '',
-        back: (i.backdrop_path && i.backdrop_path[0]) || '', poster: i.movie_image || i.cover_big || '', ext: m.container_extension || it.ext };
+        back: (i.backdrop_path && i.backdrop_path[0]) || '', poster: i.movie_image || i.cover_big || '', ext: m.container_extension || it.ext,
+        subs: extSubs(i.subtitles || i.subtitle || m.subtitles) };
       INFO[k] = r; cb(r);
     }, function () { cb({ plot: '', back: '', poster: '' }); });
+  }
+  /* subtítulos externos que algunas listas dan junto a la película (.srt / .vtt) */
+  function extSubs(x) {
+    var o = [], i, s;
+    if (!x) { return o; }
+    if (typeof x === 'string') { x = [x]; }
+    for (i = 0; i < x.length && i < 8; i++) {
+      s = x[i];
+      if (typeof s === 'string') { if (/^https?:\/\/.+\.(srt|vtt)(\?|$)/i.test(s)) { o.push({ url: s, lang: '' }); } }
+      else if (s && (s.url || s.file || s.src)) { o.push({ url: s.url || s.file || s.src, lang: s.language || s.lang || s.label || '' }); }
+    }
+    return o;
   }
   function seriesInfo(it, cb) {
     var k = 's' + it.id; if (INFO[k]) { cb(INFO[k]); return; }

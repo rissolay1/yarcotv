@@ -1,5 +1,5 @@
 {
   "version": "1.0.0",
-  "latest": "4.0.0",
-  "notas": "YarcoTV 4.0, hecha desde cero: los videos van directo al reproductor de la TV (como IPTV Smarters), sin servicio ni modo fluido; diseño nuevo; a la TV no se le consulta nada mientras el video carga."
+  "latest": "4.1.0",
+  "notas": "Reproductor optimizado: tipo de video para el reproductor de la TV, memoria liberada al cambiar de canal o película, idiomas y subtítulos sin pausar ni recargar, subtítulos externos, saltos más rápidos y la biblioteca oficial de LG (webOSTV.js)."
 }

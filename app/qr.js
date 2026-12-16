@@ -1,1 +1,1 @@
-/* YarcoTV 4.0.0: sin código QR */
+/* YarcoTV 4.1.0: sin código QR */

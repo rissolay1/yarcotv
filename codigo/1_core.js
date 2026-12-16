@@ -4,7 +4,7 @@
    el video carga; los idiomas se piden cuando el video ya avanza. */
 (function () {
   'use strict';
-  var VERSION = '4.0.0';
+  var VERSION = '4.1.0';
   var UPD = 'https://raw.githubusercontent.com/rissolay1/yarcotv/main/app/';
   var KEY = { L: 37, U: 38, R: 39, D: 40, OK: 13, BACK: 461, ESC: 27, BS: 8, PLAY: 415, PAUSE: 19, PP: 10252, STOP: 413,
     FF: 417, RW: 412, CHU: 33, CHD: 34, RED: 403, GREEN: 404, YELLOW: 405, BLUE: 406 };
@@ -69,10 +69,24 @@
     } catch (e) { if (cb) { cb(null); } return null; }
   }
 
-  /* qué tan vieja es la TV: webOS 1/2 no tienen "Chrome" en el navegador */
+  /* ---------- plataforma (con webOSTV.js de LG) ----------
+     ¿Es una TV LG? y ¿qué tan vieja? webOS 1/2 no tienen "Chrome" en el navegador; webOS 3 = Chrome 38. */
   var UA = navigator.userAgent || '';
   var OLDWK = !/Chrome\//.test(UA) && /AppleWebKit\/53\d/.test(UA);
   var CHROME = (/Chrome\/(\d+)/.exec(UA) || [0, 0])[1] | 0;
+  var WEBOS = window.webOS || null;
+  var IS_TV = typeof window.PalmSystem !== 'undefined' || !!(WEBOS && WEBOS.platform && WEBOS.platform.tv);
+  var DEV = { model: '', sdk: '' };
+  /* se pide una sola vez al arrancar (nunca durante un video) */
+  function devLoad() {
+    try { if (IS_TV && WEBOS && WEBOS.deviceInfo) { WEBOS.deviceInfo(function (d) { DEV.model = (d && d.modelName) || ''; DEV.sdk = (d && (d.sdkVersion || d.version)) || ''; }); } } catch (e) {}
+  }
+  /* salir de la app como pide LG (tecla Atrás en el inicio) */
+  function appExit() {
+    try { if (WEBOS && WEBOS.platformBack) { WEBOS.platformBack(); return; } } catch (e) {}
+    try { if (window.PalmSystem && PalmSystem.platformBack) { PalmSystem.platformBack(); return; } } catch (e2) {}
+    try { window.close(); } catch (e3) {}
+  }
 
   /* ---------- contenido para adultos: siempre oculto ---------- */
   var ADULT = /(^|[^a-z])(xxx|porn|porno|adult|adults|adultos?|\+ ?18|18 ?\+|hentai|erotic|er[oó]tic[oa]s?|playboy|brazzers|onlyfans|hustler)([^a-z]|$)|para adultos|adult swim|hot ?club|sexy ?hot/i;

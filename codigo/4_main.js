@@ -47,7 +47,7 @@
     if (r === 'up') { toNav(); }
   };
   function askExit() {
-    pop('¿Salir de YarcoTV?', '', [{ t: 'Salir', ok: function () { try { if (window.webOS && webOS.platformBack) { webOS.platformBack(); } else { window.close(); } } catch (e) { window.close(); } } }, { t: 'Cancelar' }], { f: 1 });
+    pop('¿Salir de YarcoTV?', '', [{ t: 'Salir', ok: appExit }, { t: 'Cancelar' }], { f: 1 });
   }
 
   /* ---------- Inicio: portada + filas ---------- */
@@ -441,7 +441,7 @@
       { t: 'Buscar actualizaciones', v: 'Versión ' + VERSION, ok: function () { checkUpdate(true); } },
       { t: 'Acerca de YarcoTV', v: '', ok: function () {
         pop('YarcoTV ' + VERSION, 'Tu lista IPTV en tu TV LG. Los videos se reproducen directo con el reproductor de la TV. El contenido para adultos está siempre oculto.' +
-          '\nTV: ' + (OLDWK ? 'webOS 1/2' : CHROME ? 'navegador Chrome ' + CHROME : 'desconocida'), [{ t: 'Cerrar' }]);
+          '\nTV: ' + (DEV.model ? DEV.model + ' · ' : '') + (DEV.sdk ? 'webOS ' + DEV.sdk : OLDWK ? 'webOS 1/2' : CHROME ? 'navegador Chrome ' + CHROME : 'desconocida'), [{ t: 'Cerrar' }]);
       } }];
     var L = $('vSet'); L.innerHTML = '<div class="setL"></div>'; var box = L.firstChild; SET.els = [];
     for (var i = 0; i < SET.opts.length; i++) {

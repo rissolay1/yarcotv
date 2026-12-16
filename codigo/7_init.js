@@ -93,7 +93,7 @@
     if (SCR && SCR.key && SCR !== PLS) { SCR.key(d); }
   }
   function init() {
-    fit(); window.addEventListener('resize', fit, false);
+    fit(); devLoad(); window.addEventListener('resize', fit, false);
     var app = $('app');
     app.innerHTML =
       '<div id="login" class="scr"><div id="lgBox"></div></div>' +
@@ -104,7 +104,7 @@
       '<div id="detBtns"></div><div id="detSeas"></div><div id="detEpsW"><div id="detEps"></div></div></div>' +
       '<div id="pl" class="scr"><div id="vbox"></div><div id="plSpin"><div class="spn"></div><div id="plSpinTx"></div></div>' +
       '<div id="hud"><div id="hudTop"><div id="hudT"></div><div id="hudS"></div></div><div id="hudBot"><div id="bar"><div id="barB"></div><div id="barF"></div><div id="barK"></div><div id="barTip"></div></div>' +
-      '<div id="hudT1"></div><div id="hudT2"></div><div id="hudBtns"></div></div></div><div id="plMsg"></div></div>' +
+      '<div id="hudT1"></div><div id="hudT2"></div><div id="hudBtns"></div></div></div><div id="subBox"></div><div id="plMsg"></div></div>' +
       '<div id="pop"><div id="popBox"><div id="popT"></div><div id="popS"></div><div id="popL"><div id="popLI"></div></div></div></div>' +
       '<div id="toast"></div><div id="boot2">Conectando con tu lista…</div>';
     LOGIN.el = $('login'); DETS.el = $('det'); PLS.el = $('pl');

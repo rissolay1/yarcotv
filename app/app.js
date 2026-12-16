@@ -1,10 +1,13 @@
+/* webOSTV.js 1.2.13 — biblioteca oficial de LG Electronics para apps de webOS TV.
+   Licencia Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0). Se incluye sin cambios. */
+!function(){"use strict";var e={d:function(n,t){for(var o in t)e.o(t,o)&&!e.o(n,o)&&Object.defineProperty(n,o,{enumerable:!0,get:t[o]})},o:function(e,n){return Object.prototype.hasOwnProperty.call(e,n)},r:function(e){"undefined"!=typeof Symbol&&Symbol.toStringTag&&Object.defineProperty(e,Symbol.toStringTag,{value:"Module"}),Object.defineProperty(e,"__esModule",{value:!0})}},n={};e.r(n),e.d(n,{deviceInfo:function(){return R},fetchAppId:function(){return t},fetchAppInfo:function(){return r},fetchAppRootPath:function(){return i},keyboard:function(){return z},libVersion:function(){return H},platform:function(){return T},platformBack:function(){return s},service:function(){return v},systemInfo:function(){return E}});var t=function(){return window.PalmSystem&&window.PalmSystem.identifier?window.PalmSystem.identifier.split(" ")[0]:""},o={},r=function(e,n){if(0===Object.keys(o).length){var r=function(n,r){if(!n&&r)try{o=JSON.parse(r),e&&e(o)}catch(n){console.error("Unable to parse appinfo.json file for",t()),e&&e()}else e&&e()},i=new window.XMLHttpRequest;i.onreadystatechange=function(){4===i.readyState&&(i.status>=200&&i.status<300||0===i.status?r(null,i.responseText):r({status:404}))};try{i.open("GET",n||"appinfo.json",!0),i.send(null)}catch(e){r({status:404})}}else e&&e(o)},i=function(){var e=window.location.href;if("baseURI"in window.document)e=window.document.baseURI;else{var n=window.document.getElementsByTagName("base");n.length>0&&(e=n[0].href)}var t=e.match(/.*:\/\/[^#]*\//);return t?t[0]:""},s=function(){if(window.PalmSystem&&window.PalmSystem.platformBack)return window.PalmSystem.platformBack()};function u(e){return u="function"==typeof Symbol&&"symbol"==typeof Symbol.iterator?function(e){return typeof e}:function(e){return e&&"function"==typeof Symbol&&e.constructor===Symbol&&e!==Symbol.prototype?"symbol":typeof e},u(e)}function a(e,n){var t=Object.keys(e);if(Object.getOwnPropertySymbols){var o=Object.getOwnPropertySymbols(e);n&&(o=o.filter(function(n){return Object.getOwnPropertyDescriptor(e,n).enumerable})),t.push.apply(t,o)}return t}function c(e){for(var n=1;n<arguments.length;n++){var t=null!=arguments[n]?arguments[n]:{};n%2?a(Object(t),!0).forEach(function(n){l(e,n,t[n])}):Object.getOwnPropertyDescriptors?Object.defineProperties(e,Object.getOwnPropertyDescriptors(t)):a(Object(t)).forEach(function(n){Object.defineProperty(e,n,Object.getOwnPropertyDescriptor(t,n))})}return e}function l(e,n,t){return(n=f(n))in e?Object.defineProperty(e,n,{value:t,enumerable:!0,configurable:!0,writable:!0}):e[n]=t,e}function f(e){var n=function(e){if("object"!=u(e)||!e)return e;var n=e[Symbol.toPrimitive];if(void 0!==n){var t=n.call(e,"string");if("object"!=u(t))return t;throw new TypeError("@@toPrimitive must return a primitive value.")}return String(e)}(e);return"symbol"==u(n)?n:n+""}var d={},m=function(){return e=function e(){!function(e,n){if(!(e instanceof n))throw new TypeError("Cannot call a class as a function")}(this,e),this.bridge=null,this.cancelled=!1,this.subscribe=!1},n=[{key:"send",value:function(e){var n=e.service,t=void 0===n?"":n,o=e.method,r=void 0===o?"":o,i=e.parameters,s=void 0===i?{}:i,u=e.onSuccess,a=void 0===u?function(){}:u,l=e.onFailure,f=void 0===l?function(){}:l,m=e.onComplete,p=void 0===m?function(){}:m,v=e.subscribe,g=void 0!==v&&v;if(!window.PalmServiceBridge){var y={errorCode:-1,errorText:"PalmServiceBridge is not found.",returnValue:!1};return f(y),p(y),console.error("PalmServiceBridge is not found."),this}this.ts&&d[this.ts]&&delete d[this.ts];var w,b=c({},s);return this.subscribe=g,this.subscribe&&(b.subscribe=this.subscribe),b.subscribe&&(this.subscribe=b.subscribe),this.ts=Date.now(),d[this.ts]=this,this.bridge=new PalmServiceBridge,this.bridge.onservicecallback=this.callback.bind(this,a,f,p),this.bridge.call(("/"!==(w=t).slice(-1)&&(w+="/"),w+r),JSON.stringify(b)),this}},{key:"callback",value:function(){var e=arguments.length>0&&void 0!==arguments[0]?arguments[0]:function(){},n=arguments.length>1&&void 0!==arguments[1]?arguments[1]:function(){},t=arguments.length>2&&void 0!==arguments[2]?arguments[2]:function(){},o=arguments.length>3&&void 0!==arguments[3]?arguments[3]:"";if(!this.cancelled){var r={};try{r=JSON.parse(o)}catch(e){r={errorCode:-1,errorText:o,returnValue:!1}}var i=r,s=i.errorCode,u=i.returnValue;s||!1===u?(r.returnValue=!1,n(r)):(r.returnValue=!0,e(r)),t(r),this.subscribe||this.cancel()}}},{key:"cancel",value:function(){this.cancelled=!0,null!==this.bridge&&(this.bridge.cancel(),this.bridge=null),this.ts&&d[this.ts]&&delete d[this.ts]}}],n&&function(e,n){for(var t=0;t<n.length;t++){var o=n[t];o.enumerable=o.enumerable||!1,o.configurable=!0,"value"in o&&(o.writable=!0),Object.defineProperty(e,f(o.key),o)}}(e.prototype,n),Object.defineProperty(e,"prototype",{writable:!1}),e;var e,n}(),p={request:function(){var e=c({service:arguments.length>0&&void 0!==arguments[0]?arguments[0]:""},arguments.length>1&&void 0!==arguments[1]?arguments[1]:{});return(new m).send(e)}},v=p;function g(e){return g="function"==typeof Symbol&&"symbol"==typeof Symbol.iterator?function(e){return typeof e}:function(e){return e&&"function"==typeof Symbol&&e.constructor===Symbol&&e!==Symbol.prototype?"symbol":typeof e},g(e)}var y={};if("object"===("undefined"==typeof window?"undefined":g(window))&&window.PalmSystem){if(window.navigator.userAgent.indexOf("SmartWatch")>-1)y.watch=!0;else if(window.navigator.userAgent.indexOf("SmartTV")>-1||window.navigator.userAgent.indexOf("Large Screen")>-1)y.tv=!0;else{try{var w=JSON.parse(window.PalmSystem.deviceInfo||"{}");if(w.platformVersionMajor&&w.platformVersionMinor){var b=Number(w.platformVersionMajor),h=Number(w.platformVersionMinor);b<3||3===b&&h<=0?y.legacy=!0:y.open=!0}}catch(e){y.open=!0}window.Mojo=window.Mojo||{relaunch:function(){}},window.PalmSystem.stageReady&&window.PalmSystem.stageReady()}if(window.navigator.userAgent.indexOf("Chr0me")>-1||window.navigator.userAgent.indexOf("Chrome")>-1){var S=window.navigator.userAgent.indexOf("Chr0me")>-1?window.navigator.userAgent.indexOf("Chr0me"):window.navigator.userAgent.indexOf("Chrome"),O=window.navigator.userAgent.slice(S).indexOf(" "),V=window.navigator.userAgent.slice(S+7,S+O).split(".");y.chrome=Number(V[0])}else y.chrome=0}else y.unknown=!0;var T=y,P={},k={},j=!1,A=!1,C=!1,D=[];function x(e){A&&C?(D.length&&(D.forEach(function(n){n!==e&&n(P)}),D=[]),e(P)):D.push(e)}function M(e){k.soundOutput&&0===k.soundOutput.indexOf("external_arc")&&"external_arc_sound_alive"!==k.soundOutput?e(!0):!k.soundOutput||0!==k.soundOutput.indexOf("tv_")&&"external_arc_sound_alive"!==k.soundOutput?e(null):e(!1)}function N(e){"auto"===k.soundOutputDigital||"passThrough"===k.soundOutputDigital?e(!0):e(!1)}function _(e,n){P.dolbyAtmos!==e&&(P.dolbyAtmos=e,A=!0,x(n))}function B(e){!function(e){P.sdkVersion&&e(P.sdkVersion.split(".")),(new m).send({service:"luna://com.webos.service.tv.systemproperty",method:"getSystemInfo",parameters:{keys:["sdkVersion"]},onSuccess:function(n){P.sdkVersion=n.sdkVersion||P.sdkVersion,e(P.sdkVersion.split("."))},onFailure:function(){e([0,0,0])}})}(function(n){parseInt(n[0],10)>=5?(new m).send({service:"luna://com.webos.service.arccontroller",method:"getARCState",subscribe:!0,onComplete:function(n){M(function(t){(t||!k.dolbyAtmosConfig&&"tv_speaker_external_arc_harmony"===k.soundOutput)&&N(function(t){_(!!t&&n.returnValue&&("ATMOS"===n.arcProfile||!0===n.earcATMOS),e)})})},onFailure:function(){console.log("[webOSTV.js] getARCState failed"),_(!1,e)}}):(new m).send({service:"luna://com.webos.service.eim",method:"getAllInputStatus",subscribe:!0,onComplete:function(n){M(function(t){!t&&(k.dolbyAtmosConfig||"tv_speaker_external_arc_harmony"!==k.soundOutput&&void 0!==k.soundOutput)||N(function(t){_(!!t&&n.returnValue&&!0===n.atmosDevice,e)})})},onFailure:function(){console.log("[webOSTV.js] getAllInputStatus failed"),_(!1,e)}})})}function I(e){void 0===k.dolbyAtmosConfig?(new m).send({service:"luna://com.webos.service.config",method:"getConfigs",parameters:{configNames:["tv.config.supportDolbyTVATMOS","tv.model.soundModeType"]},onComplete:function(n){k.dolbyAtmosConfig=n.configs?n.configs["tv.config.supportDolbyTVATMOS"]||"Dolby Atmos"===n.configs["tv.model.soundModeType"]:"failure",I(e)}}):!0===k.dolbyAtmosConfig?_(!0,e):!1===k.dolbyAtmosConfig?"tv_speaker_external_arc_harmony"===k.soundOutput?N(function(n){n?B(e):_(!1,e)}):void 0===k.soundOutput?(console.log("[webOSTV.js] soundOutput value is",k.soundOutput),B(e)):_(!1,e):(console.log("[webOSTV.js] dolbyAtmos config is",k.dolbyAtmosConfig),_(!1,e))}var R=function(e){!function(e){(new m).send({service:"luna://com.webos.settingsservice",method:"getSystemSettings",parameters:{category:"sound",keys:["soundOutput","soundOutputDigital"]},subscribe:!0,onSuccess:function(n){n.settings?(k.soundOutput=n.settings.soundOutput||k.soundOutput,k.soundOutputDigital=n.settings.soundOutputDigital||k.soundOutputDigital,n.settings.soundOutput?(k.soundOutput=n.settings.soundOutput,M(function(n){n?N(function(n){n?B(e):_(!1,e)}):!1===n?I(e):_(!1,e)})):n.settings.soundOutputDigital&&M(function(n){(n||"tv_speaker_external_arc_harmony"===k.soundOutput&&!0!==k.dolbyAtmosConfig)&&N(function(n){n?B(e):_(!1,e)})})):_(!1,e)},onFailure:function(){console.log("[webOSTV.js] getSystemSettings(soundOutput) failed"),I(e)}})}(e),j?x(e):(j=!0,function(){try{var e=JSON.parse(window.PalmSystem.deviceInfo);P.modelName=e.modelName,P.version=e.platformVersion,P.versionMajor=e.platformVersionMajor,P.versionMinor=e.platformVersionMinor,P.versionDot=e.platformVersionDot,P.screenWidth=e.screenWidth,P.screenHeight=e.screenHeight}catch(e){P.modelName="webOS Device"}P.screenHeight=P.screenHeight||window.screen.height,P.screenWidth=P.screenWidth||window.screen.width}(),T.tv?(P.uhd=!1,P.uhd8K=!1,P.hdr10=!1,P.dolbyVision=!1,P.brandName="LG",P.manufacturer="LG Electronics",P.platformBizType="LG",P.tuner=!0,function(e){(new m).send({service:"luna://com.webos.service.config",method:"getConfigs",parameters:{configNames:["com.webos.app.home.uiStyle","com.webos.service.utp.supportTunerless","tv.config.supportDolbyHDRContents","tv.hw.ddrSize","tv.hw.displayType","tv.hw.panelResolution","tv.model.mainboardMaker","tv.model.modelname","tv.model.supportHDR","tv.model.supportTemp8K","tv.model.TVBrandName","tv.model.TVManufacturer","tv.nyx.firmwareVersion","tv.nyx.platformVersion","wee.platformBizType"]},onComplete:function(n){if(n.configs){if(P.modelName=n.configs["tv.model.modelname"]||P.modelName,n.configs["tv.nyx.firmwareVersion"]&&"0.0.0"!==n.configs["tv.nyx.firmwareVersion"]||(n.configs["tv.nyx.firmwareVersion"]=n.configs["tv.nyx.platformVersion"]),n.configs["tv.nyx.firmwareVersion"]){P.version=n.configs["tv.nyx.firmwareVersion"];for(var t=P.version.split("."),o=["versionMajor","versionMinor","versionDot"],r=0;r<o.length;r+=1)try{P[o[r]]=parseInt(t[r],10)}catch(e){P[o[r]]=t[r]}}P.sdkVersion=n.configs["tv.nyx.platformVersion"]||P.sdkVersion,P.uhd="UD"===n.configs["tv.hw.panelResolution"]||"8K"===n.configs["tv.hw.panelResolution"],P.uhd8K="8K"===n.configs["tv.hw.panelResolution"]||!0===n.configs["tv.model.supportTemp8K"],P.oled="OLED"===n.configs["tv.hw.displayType"],P.ddrSize=n.configs["tv.hw.ddrSize"],P.hdr10=!0===n.configs["tv.model.supportHDR"],P.dolbyVision=!0===n.configs["tv.config.supportDolbyHDRContents"],P.brandName=n.configs["tv.model.TVBrandName"]||P.brandName,P.manufacturer=n.configs["tv.model.TVManufacturer"]||P.manufacturer,P.mainboardMaker=n.configs["tv.model.mainboardMaker"],n.configs["wee.platformBizType"]?P.platformBizType=n.configs["wee.platformBizType"]:"WEE"===n.configs["com.webos.app.home.uiStyle"]&&(P.platformBizType="wee"),n.configs["com.webos.service.utp.supportTunerless"]&&(P.tuner=!1)}!function(e,n){e?parseInt(e.split(".")[0],10)>=11?function(e){(new m).send({service:"luna://com.webos.service.systemprofile",method:"getProfiles",subscribe:!0,parameters:{names:["tunerless"]},onComplete:function(n){n.profiles&&n.profiles.tunerless?e(!n.profiles.tunerless.support):(n.missingProfiles&&n.missingProfiles.includes("tunerless"),e(!0))}})}(n):function(e){(new m).send({service:"luna://com.webos.service.config",method:"getConfigs",parameters:{configNames:["profile.list"]},onComplete:function(n){var t=n.configs&&n.configs["profile.list"];t&&t.includes("tunerless")?e(!1):e(!0)}})}(n):n(!0)}(P.sdkVersion,function(t){P.tuner=P.tuner&&t,!n.returnValue||function(e){var n=["com.webos.app.home.uiStyle","com.webos.service.utp.supportTunerless","tv.model.mainboardMaker","tv.model.supportTemp8K","tv.model.TVBrandName","tv.model.TVManufacturer","wee.platformBizType"],t=!1;if(e&&Array.isArray(e))for(var o=0;o<e.length;o+=1)if(!n.includes(e[o])){t=!0;break}return t}(n.missingConfigs)?function(e){(new m).send({service:"luna://com.webos.service.tv.systemproperty",method:"getSystemInfo",parameters:{keys:["ddrSize","firmwareVersion","modelName","OLED","sdkVersion","UHD"]},onComplete:function(n){if(P.modelName=n.modelName||P.modelName,P.sdkVersion=n.sdkVersion||P.sdkVersion,P.uhd=n.UHD?"true"===n.UHD:P.uhd,P.oled=n.OLED?"true"===n.OLED:P.oled,P.ddrSize=n.ddrSize||P.ddrSize,n.firmwareVersion&&"0.0.0"!==n.firmwareVersion||(n.firmwareVersion=n.sdkVersion),n.firmwareVersion){P.version=n.firmwareVersion;for(var t=P.version.split("."),o=["versionMajor","versionMinor","versionDot"],r=0;r<o.length;r+=1)try{P[o[r]]=parseInt(t[r],10)}catch(e){P[o[r]]=t[r]}}C=!0,x(e)}})}(e):(C=!0,x(e))})}})}(e)):(C=!0,x(e)))},z={isShowing:function(){return PalmSystem&&PalmSystem.isKeyboardVisible}},E=function(){var e={};if(window.PalmSystem){if(window.PalmSystem.country){var n=JSON.parse(window.PalmSystem.country);e.country=n.country,e.smartServiceCountry=n.smartServiceCountry}window.PalmSystem.timeZone&&(e.timezone=window.PalmSystem.timeZone)}return e},H="1.2.13";window.webOS=n}();
 /* YarcoTV 4 — escrito desde cero para LG webOS 2 y 3 (ES5, sin librerías).
    Idea central: igual que IPTV Smarters, el video va DIRECTO al reproductor de la TV
    (sin servicio, sin proxy, sin convertir). A la TV no se le pregunta nada mientras
    el video carga; los idiomas se piden cuando el video ya avanza. */
 (function () {
   'use strict';
-  var VERSION = '4.0.0';
+  var VERSION = '4.1.0';
   var UPD = 'https://raw.githubusercontent.com/rissolay1/yarcotv/main/app/';
   var KEY = { L: 37, U: 38, R: 39, D: 40, OK: 13, BACK: 461, ESC: 27, BS: 8, PLAY: 415, PAUSE: 19, PP: 10252, STOP: 413,
     FF: 417, RW: 412, CHU: 33, CHD: 34, RED: 403, GREEN: 404, YELLOW: 405, BLUE: 406 };
@@ -69,10 +72,24 @@
     } catch (e) { if (cb) { cb(null); } return null; }
   }
 
-  /* qué tan vieja es la TV: webOS 1/2 no tienen "Chrome" en el navegador */
+  /* ---------- plataforma (con webOSTV.js de LG) ----------
+     ¿Es una TV LG? y ¿qué tan vieja? webOS 1/2 no tienen "Chrome" en el navegador; webOS 3 = Chrome 38. */
   var UA = navigator.userAgent || '';
   var OLDWK = !/Chrome\//.test(UA) && /AppleWebKit\/53\d/.test(UA);
   var CHROME = (/Chrome\/(\d+)/.exec(UA) || [0, 0])[1] | 0;
+  var WEBOS = window.webOS || null;
+  var IS_TV = typeof window.PalmSystem !== 'undefined' || !!(WEBOS && WEBOS.platform && WEBOS.platform.tv);
+  var DEV = { model: '', sdk: '' };
+  /* se pide una sola vez al arrancar (nunca durante un video) */
+  function devLoad() {
+    try { if (IS_TV && WEBOS && WEBOS.deviceInfo) { WEBOS.deviceInfo(function (d) { DEV.model = (d && d.modelName) || ''; DEV.sdk = (d && (d.sdkVersion || d.version)) || ''; }); } } catch (e) {}
+  }
+  /* salir de la app como pide LG (tecla Atrás en el inicio) */
+  function appExit() {
+    try { if (WEBOS && WEBOS.platformBack) { WEBOS.platformBack(); return; } } catch (e) {}
+    try { if (window.PalmSystem && PalmSystem.platformBack) { PalmSystem.platformBack(); return; } } catch (e2) {}
+    try { window.close(); } catch (e3) {}
+  }
 
   /* ---------- contenido para adultos: siempre oculto ---------- */
   var ADULT = /(^|[^a-z])(xxx|porn|porno|adult|adults|adultos?|\+ ?18|18 ?\+|hentai|erotic|er[oó]tic[oa]s?|playboy|brazzers|onlyfans|hustler)([^a-z]|$)|para adultos|adult swim|hot ?club|sexy ?hot/i;
@@ -167,9 +184,22 @@
       var i = (d && d.info) || {}, m = (d && d.movie_data) || {};
       var r = { plot: i.plot || i.description || '', year: String(i.releasedate || i.release_date || '').slice(0, 4), genre: i.genre || '',
         dur: i.duration || '', cast: i.cast || i.actors || '', director: i.director || '', rating: i.rating || it.rating || '',
-        back: (i.backdrop_path && i.backdrop_path[0]) || '', poster: i.movie_image || i.cover_big || '', ext: m.container_extension || it.ext };
+        back: (i.backdrop_path && i.backdrop_path[0]) || '', poster: i.movie_image || i.cover_big || '', ext: m.container_extension || it.ext,
+        subs: extSubs(i.subtitles || i.subtitle || m.subtitles) };
       INFO[k] = r; cb(r);
     }, function () { cb({ plot: '', back: '', poster: '' }); });
+  }
+  /* subtítulos externos que algunas listas dan junto a la película (.srt / .vtt) */
+  function extSubs(x) {
+    var o = [], i, s;
+    if (!x) { return o; }
+    if (typeof x === 'string') { x = [x]; }
+    for (i = 0; i < x.length && i < 8; i++) {
+      s = x[i];
+      if (typeof s === 'string') { if (/^https?:\/\/.+\.(srt|vtt)(\?|$)/i.test(s)) { o.push({ url: s, lang: '' }); } }
+      else if (s && (s.url || s.file || s.src)) { o.push({ url: s.url || s.file || s.src, lang: s.language || s.lang || s.label || '' }); }
+    }
+    return o;
   }
   function seriesInfo(it, cb) {
     var k = 's' + it.id; if (INFO[k]) { cb(INFO[k]); return; }
@@ -429,7 +459,7 @@
     if (r === 'up') { toNav(); }
   };
   function askExit() {
-    pop('¿Salir de YarcoTV?', '', [{ t: 'Salir', ok: function () { try { if (window.webOS && webOS.platformBack) { webOS.platformBack(); } else { window.close(); } } catch (e) { window.close(); } } }, { t: 'Cancelar' }], { f: 1 });
+    pop('¿Salir de YarcoTV?', '', [{ t: 'Salir', ok: appExit }, { t: 'Cancelar' }], { f: 1 });
   }
 
   /* ---------- Inicio: portada + filas ---------- */
@@ -823,7 +853,7 @@
       { t: 'Buscar actualizaciones', v: 'Versión ' + VERSION, ok: function () { checkUpdate(true); } },
       { t: 'Acerca de YarcoTV', v: '', ok: function () {
         pop('YarcoTV ' + VERSION, 'Tu lista IPTV en tu TV LG. Los videos se reproducen directo con el reproductor de la TV. El contenido para adultos está siempre oculto.' +
-          '\nTV: ' + (OLDWK ? 'webOS 1/2' : CHROME ? 'navegador Chrome ' + CHROME : 'desconocida'), [{ t: 'Cerrar' }]);
+          '\nTV: ' + (DEV.model ? DEV.model + ' · ' : '') + (DEV.sdk ? 'webOS ' + DEV.sdk : OLDWK ? 'webOS 1/2' : CHROME ? 'navegador Chrome ' + CHROME : 'desconocida'), [{ t: 'Cerrar' }]);
       } }];
     var L = $('vSet'); L.innerHTML = '<div class="setL"></div>'; var box = L.firstChild; SET.els = [];
     for (var i = 0; i < SET.opts.length; i++) {
@@ -1002,8 +1032,12 @@
      A la TV no se le consulta nada hasta que la imagen ya avanza. */
   var PL = null, V = null;
   var PLS = { el: null };
+  /* tipo MIME según la extensión del enlace: ayuda al reproductor de la TV a elegir su decodificador */
+  var MIMES = { m3u8: 'application/vnd.apple.mpegurl', ts: 'video/mp2t', mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/mp4',
+    mkv: 'video/x-matroska', webm: 'video/webm', avi: 'video/x-msvideo' };
+  function mimeOf(url) { var m = /\.([a-z0-9]{2,4})(\?|#|$)/i.exec(String(url || '')); return m ? MIMES[m[1].toLowerCase()] || '' : ''; }
   function vidNew() {
-    vidKill();
+    destruirReproductor();
     var box = $('vbox'); V = document.createElement('video');
     V.setAttribute('preload', 'auto');
     var evs = ['loadedmetadata', 'canplay', 'playing', 'pause', 'play', 'waiting', 'timeupdate', 'ended', 'error', 'progress'];
@@ -1011,12 +1045,34 @@
     box.appendChild(V);
     return V;
   }
-  function vidKill() {
+  /* pone el enlace con <source type="...">. Si el navegador dice que no conoce ese tipo
+     (canPlayType vacío), se deja sin "type": así nunca se salta el video por la etiqueta. */
+  function vidSource(v, url) {
+    var type = mimeOf(url), can = '';
+    try { can = type ? v.canPlayType(type) : ''; } catch (e) {}
+    /* solo en PC: si no hay HLS nativo y la página trae hls.js, se usa como respaldo */
+    if (!IS_TV && type === MIMES.m3u8 && !can && window.Hls && window.Hls.isSupported && window.Hls.isSupported()) {
+      try { PL.hls = new window.Hls(); PL.hls.loadSource(url); PL.hls.attachMedia(v); return; } catch (e2) { PL.hls = null; }
+    }
+    var src = document.createElement('source');
+    src.setAttribute('src', url);
+    if (type && can) { src.setAttribute('type', type); }
+    src.addEventListener('error', function () { if (V === v) { onVid('error'); } }, false);
+    v.appendChild(src);
+    try { v.load(); } catch (e3) {}
+  }
+  /* OBLIGATORIO antes de cambiar de canal o película y al salir: libera el búfer del
+     reproductor de la TV (sin esto las TVs antiguas se quedan sin memoria y se reinician). */
+  function destruirReproductor() {
     if (PL && PL.tb) { try { PL.tb.cancel(); } catch (e) {} PL.tb = null; }
+    if (PL && PL.hls) { try { PL.hls.destroy(); } catch (e0) {} PL.hls = null; }
+    SUBS.cues = []; SUBS.i = 0; SUBS.on = -1; subShow('');
     if (!V) { return; }
     var v = V; V = null;
-    try { v.pause(); } catch (e) {}
-    try { v.removeAttribute('src'); v.load(); } catch (e2) {}
+    try { v.pause(); } catch (e1) {}
+    try { v.removeAttribute('src'); } catch (e2) {}
+    while (v.firstChild) { v.removeChild(v.firstChild); }
+    try { v.load(); } catch (e3) {}
     if (v.parentNode) { v.parentNode.removeChild(v); }
   }
   function plState(it, opts) {
@@ -1031,6 +1087,8 @@
     var h = histPos(it);
     PL.start = resume && h && !h.done && h.pos > 30 ? h.pos : 0;
     PL.urls = [vodUrl(it)];
+    var inf = it.k === 'movie' ? INFO['v' + it.id] : null;
+    subsPrepare(inf && inf.subs);
     showScreen(PLS);
     plOpen(0, PL.start);
   }
@@ -1040,11 +1098,12 @@
     plState(ch, { list: list, idx: idx || 0, from: from });
     var f = liveFormats(); PL.fmts = f;
     PL.urls = [liveUrl(ch, f[0]), liveUrl(ch, f[1])];
+    subsPrepare(null);
     showScreen(PLS);
     plOpen(0, 0);
   }
   PLS.enter = function () { hudBuild(); hudShow(); };
-  PLS.leave = function () { if (PL) { plSave(); clearInterval(PL.wd); clearTimeout(PL.hudT); clearTimeout(PL.seekT); } vidKill(); cls($('plMsg'), 'on', false); };
+  PLS.leave = function () { if (PL) { plSave(); clearInterval(PL.wd); clearTimeout(PL.hudT); clearTimeout(PL.seekT); } destruirReproductor(); SUBS.list = []; cls($('plMsg'), 'on', false); };
   function plExit() {
     var from = PL ? PL.from : 'main', it = PL && PL.it, PLsaved = PL;
     plSave();
@@ -1058,13 +1117,12 @@
   function plOpen(n, at) {
     var seq = ++PL.seq;
     PL.ui = n; PL.started = false; PL.seekTo = at || 0; PL.seekDone = !at; PL.openAt = now(); PL.c0 = -1; PL.gotMeta = false;
-    PL.stalls = PL.stalls || 0; PL.tasked = false; PL.userPause = false;
+    PL.stalls = PL.stalls || 0; PL.tasked = false; PL.userPause = false; PL.metaRead = false; PL.html = { audio: [], subs: [] };
     cls($('plMsg'), 'on', false); spin(true, PL.live ? 'Abriendo el canal…' : 'Cargando…');
     var v = vidNew();
     setTimeout(function () {
       if (!PL || PL.seq !== seq || V !== v) { return; }
-      v.src = PL.urls[n];
-      try { v.load(); } catch (e) {}
+      vidSource(v, PL.urls[n]);
       vPlay();
     }, 120);
     clearInterval(PL.wd);
@@ -1076,6 +1134,7 @@
 
   function onVid(n) {
     if (!PL) { return; }
+    if (n === 'loadedmetadata' && !PL.metaRead) { PL.metaRead = true; htmlTracks(); }
     if (n === 'loadedmetadata' || n === 'canplay') {
       PL.gotMeta = true;
       if (!PL.seekDone && PL.seekTo > 0) { PL.seekDone = true; try { V.currentTime = PL.seekTo; } catch (e) { PL.seekDone = false; } }
@@ -1083,7 +1142,7 @@
     } else if (n === 'playing') { if (PL.started) { spin(false); } hudPaint(); }
     else if (n === 'waiting') { if (PL.started && !PL.seeking) { spin(true, ''); } }
     else if (n === 'pause' || n === 'play') { hudPaint(); }
-    else if (n === 'timeupdate') { if (PL.hud) { barPaint(); } }
+    else if (n === 'timeupdate') { if (PL.hud) { barPaint(); } subTick(); }
     else if (n === 'ended') { plEnded(); }
     else if (n === 'error') {
       var code = V && V.error ? V.error.code : 0;
@@ -1122,6 +1181,7 @@
   function started() {
     PL.started = true; PL.lastC = V.currentTime; PL.lastAt = now(); PL.okAt = now();
     spin(false); hudPaint(); hudLater();
+    if (PL.subX && PL.subX.how === 'ext') { subUse(PL.subX.k); }
     if (PL.live && PL.fmts) { store.set('v4_liveauto_' + SRC, PL.fmts[PL.ui]); }
     /* recién ahora se pregunta a la TV por idiomas y subtítulos */
     var seq = PL.seq;
@@ -1131,7 +1191,7 @@
     if (!PL) { return; }
     clearInterval(PL.wd);
     if (PL.live && PL.ui === 0 && PL.urls[1]) { plOpen(1, 0); spin(true, 'Probando el canal en otro formato…'); return; }
-    vidKill(); spin(false);
+    destruirReproductor(); spin(false);
     msg(PL.live ? 'Este canal no abrió' : 'No se pudo reproducir', 'Motivo: ' + why + '. Puede ser que el proveedor esté lento o caído en este momento.',
       [{ t: 'Reintentar', ok: function () { PL.stalls = 0; plOpen(PL.live ? 0 : 0, PL.resumeAt || PL.seekTo || 0); } }, { t: 'Volver', ok: plExit }]);
   }
@@ -1232,7 +1292,7 @@
     if (d && PL.accBase + PL.acc > d - 5) { PL.acc = d - 5 - PL.accBase; }
     if (PL.accBase + PL.acc < 0) { PL.acc = -PL.accBase; }
     hudShow(true); barPaint();
-    clearTimeout(PL.seekT); PL.seekT = setTimeout(function () { var goal = PL.accBase + PL.acc; PL.acc = 0; seekTo(goal); hudLater(); }, 900);
+    clearTimeout(PL.seekT); PL.seekT = setTimeout(function () { var goal = PL.accBase + PL.acc; PL.acc = 0; seekTo(goal); hudLater(); }, 400);
   }
   function seekTo(s) {
     if (!V || !PL.started) { return; }
@@ -1316,36 +1376,112 @@
       for (i = 0; i < s.length; i++) { PL.tr.subs.push(langName(s[i].language, i, 's')); }
     });
   }
+  /* pistas que el navegador ya conoce al llegar los datos (loadedmetadata): se leen sin consultar a la TV.
+     Los subtítulos internos quedan en 'hidden': precargados y listos para mostrarse al instante. */
+  function htmlTracks() {
+    if (!V || !PL) { return; }
+    var a = V.audioTracks, t = V.textTracks, i;
+    PL.html = { audio: [], subs: [] };
+    try { for (i = 0; a && i < a.length; i++) { PL.html.audio.push(langName(a[i].language || a[i].label, i, 'a')); if (a[i].enabled) { PL.aSel = i; } } } catch (e) {}
+    try { for (i = 0; t && i < t.length; i++) { if (t[i].kind === 'subtitles' || t[i].kind === 'captions') { t[i].mode = 'hidden'; PL.html.subs.push({ i: i, n: langName(t[i].language || t[i].label, PL.html.subs.length, 's') }); } } } catch (e2) {}
+  }
+
+  /* ---------- subtítulos externos (.srt / .vtt): se bajan en segundo plano y se dibujan encima ---------- */
+  var SUBS = { list: [], cues: [], i: 0, on: -1, last: '' };
+  function srtTime(x) { var m = /(\d+):(\d{2}):(\d{2})[,.](\d{1,3})/.exec(x) || /(\d{2}):(\d{2})[,.](\d{1,3})/.exec(x); if (!m) { return -1; } return m.length === 5 ? +m[1] * 3600 + +m[2] * 60 + +m[3] + +('0.' + m[4]) : +m[1] * 60 + +m[2] + +('0.' + m[3]); }
+  function subParse(txt) {
+    var out = [], blocks = String(txt || '').replace(/\r/g, '').replace(/^﻿/, '').split(/\n\s*\n/), b, L, j, tt;
+    for (var i = 0; i < blocks.length; i++) {
+      L = blocks[i].split('\n'); j = 0;
+      while (j < L.length && L[j].indexOf('-->') < 0) { j++; }
+      if (j >= L.length) { continue; }
+      tt = L[j].split('-->'); b = { start: srtTime(tt[0]), end: srtTime(tt[1]) };
+      b.text = L.slice(j + 1).join('\n').replace(/<[^>]+>/g, '').replace(/\{[^}]*\}/g, '').replace(/^\s+|\s+$/g, '');
+      if (b.start >= 0 && b.end > b.start && b.text) { out.push(b); }
+    }
+    out.sort(function (x, y) { return x.start - y.start; });
+    return out;
+  }
+  /* al abrir la película se bajan los subtítulos externos que traiga la lista (si trae) */
+  function subsPrepare(list) {
+    SUBS.list = [];
+    for (var i = 0; list && i < list.length; i++) {
+      (function (s, idx) {
+        var it = { n: langName(s.lang, idx, 's') + ' (externo)', url: s.url, cues: null };
+        SUBS.list.push(it);
+        http(s.url, 20000, function (t) { it.cues = subParse(t); }, function () { it.cues = []; });
+      }(list[i], i));
+    }
+  }
+  function subUse(k) {
+    SUBS.on = k; SUBS.i = 0;
+    SUBS.cues = k >= 0 && SUBS.list[k] ? SUBS.list[k].cues || [] : [];
+    if (k >= 0 && SUBS.list[k] && !SUBS.list[k].cues) { var w = setInterval(function () { if (SUBS.on !== k) { clearInterval(w); return; } if (SUBS.list[k].cues) { SUBS.cues = SUBS.list[k].cues; clearInterval(w); } }, 500); }
+    subShow(''); subTick();
+  }
+  function subShow(t) { if (SUBS.last === t) { return; } SUBS.last = t; var b = $('subBox'); if (!b) { return; } b.innerHTML = t ? '<span>' + esc(t).replace(/\n/g, '<br>') + '</span>' : ''; }
+  function subTick() {
+    if (SUBS.on < 0 || !V || !SUBS.cues.length) { return; }
+    var c = V.currentTime || 0, C = SUBS.cues, i = SUBS.i;
+    if (i >= C.length || C[i].start > c) { i = 0; }
+    while (i < C.length - 1 && C[i].end < c) { i++; }
+    SUBS.i = i;
+    subShow(C[i] && C[i].start <= c && C[i].end >= c ? C[i].text : '');
+  }
+
+  /* ---------- menú de audio y subtítulos (el video sigue reproduciéndose detrás) ---------- */
   function tracksMenu() {
-    var T = PL.tr, o = [], i, ha = V && V.audioTracks, isTv = typeof PalmServiceBridge !== 'undefined' && PL.mid;
-    var aList = T.audio.slice(0), sList = T.subs.slice(0), guess = false;
-    if (!aList.length && ha && ha.length) { for (i = 0; i < ha.length; i++) { aList.push(langName(ha[i].language, i, 'a')); } }
-    if (!aList.length && isTv) { aList = ['Audio 1', 'Audio 2', 'Audio 3']; guess = true; }
-    if (!sList.length && isTv && guess) { sList = ['Subtítulo 1', 'Subtítulo 2']; }
+    var T = PL.tr, H = PL.html || { audio: [], subs: [] }, o = [], i, isTv = typeof PalmServiceBridge !== 'undefined' && PL.mid;
+    var aList = [], aMode = 'tv', guess = false;
+    if (H.audio.length > 1 || (H.audio.length && !T.audio.length)) { aList = H.audio.slice(0); aMode = 'html'; }
+    else if (T.audio.length) { aList = T.audio.slice(0); }
+    else if (isTv) { aList = ['Audio 1', 'Audio 2', 'Audio 3']; guess = true; }
     o.push({ t: 'AUDIO', hd: true });
-    if (!aList.length) { o.push({ t: 'Original (la TV no informó otros idiomas)', sel: true }); }
-    for (i = 0; i < aList.length; i++) { (function (i) { o.push({ t: aList[i], sel: (PL.aSel || 0) === i, ok: function () { setAudio(i, aList[i]); } }); }(i)); }
+    if (!aList.length) { o.push({ t: 'Original', sel: true }); }
+    for (i = 0; i < aList.length; i++) { (function (i) { o.push({ t: aList[i], sel: (PL.aSel || 0) === i && !PL.altOn, ok: function () { setAudio(i, aList[i], aMode); } }); }(i)); }
+    /* otro idioma que la lista da como otro enlace: se cambia guardando el minuto */
+    var alts = PL.it.alts || [];
+    for (i = 0; i < alts.length; i++) { (function (a) { o.push({ t: a.name + ' (otro enlace)', sel: PL.altOn === a.url, ok: function () { cambiarFuente(a.url); } }); }(alts[i])); }
     o.push({ t: 'SUBTÍTULOS', hd: true });
     o.push({ t: 'Desactivados', sel: PL.sSel == null, ok: function () { setSub(null); } });
-    for (i = 0; i < sList.length; i++) { (function (i) { o.push({ t: sList[i], sel: PL.sSel === i, ok: function () { setSub(i, sList[i]); } }); }(i)); }
+    var sList = [];
+    for (i = 0; i < H.subs.length; i++) { sList.push({ n: H.subs[i].n, how: 'html', k: H.subs[i].i }); }
+    if (!H.subs.length) { for (i = 0; i < T.subs.length; i++) { sList.push({ n: T.subs[i], how: 'tv', k: i }); } }
+    if (!sList.length && guess) { sList.push({ n: 'Subtítulo 1', how: 'tv', k: 0 }); sList.push({ n: 'Subtítulo 2', how: 'tv', k: 1 }); }
+    for (i = 0; i < SUBS.list.length; i++) { sList.push({ n: SUBS.list[i].n, how: 'ext', k: i }); }
+    for (i = 0; i < sList.length; i++) { (function (x, i) { o.push({ t: x.n, sel: PL.sSel === i, ok: function () { setSub(i, x); } }); }(sList[i], i)); }
     pop('Audio y subtítulos', guess ? 'La TV no dio los nombres de los idiomas: prueba los números.' : (PL.started ? '' : 'Espera a que empiece el video.'), o);
   }
-  function setAudio(i, name) {
-    PL.aSel = i;
-    if (PL.mid && typeof PalmServiceBridge !== 'undefined') {
+  /* cambio de idioma sin recargar el enlace ni perder lo cargado */
+  function setAudio(i, name, mode) {
+    PL.aSel = i; PL.altOn = null;
+    if (mode === 'html' && V && V.audioTracks) {
+      for (var j = 0; j < V.audioTracks.length; j++) { try { V.audioTracks[j].enabled = j === i; } catch (e) {} }
+    } else if (PL.mid && typeof PalmServiceBridge !== 'undefined') {
       luna('luna://com.webos.media/selectTrack', { type: 'audio', index: i, mediaId: PL.mid });
       /* la TV aplica el audio nuevo al moverse un poco */
-      var c = V.currentTime; setTimeout(function () { try { if (V) { V.currentTime = Math.max(0, c - 1); } } catch (e) {} }, 300);
-    } else if (V && V.audioTracks) { for (var j = 0; j < V.audioTracks.length; j++) { try { V.audioTracks[j].enabled = j === i; } catch (e2) {} } }
+      var c = V.currentTime; setTimeout(function () { try { if (V) { V.currentTime = Math.max(0, c - 1); } } catch (e2) {} }, 300);
+    }
     toast('Audio: ' + name);
   }
-  function setSub(i, name) {
-    PL.sSel = i;
-    if (PL.mid && typeof PalmServiceBridge !== 'undefined') {
-      if (i == null) { luna('luna://com.webos.media/setSubtitleEnable', { enable: false, mediaId: PL.mid }); }
-      else { luna('luna://com.webos.media/setSubtitleEnable', { enable: true, mediaId: PL.mid }); luna('luna://com.webos.media/selectTrack', { type: 'text', index: i, mediaId: PL.mid }); }
-    } else if (V && V.textTracks) { for (var j = 0; j < V.textTracks.length; j++) { try { V.textTracks[j].mode = j === i ? 'showing' : 'disabled'; } catch (e) {} } }
-    toast(i == null ? 'Subtítulos desactivados' : 'Subtítulos: ' + name);
+  function setSub(i, x) {
+    PL.sSel = i; PL.subX = x || null;
+    var t = V && V.textTracks, j;
+    try { for (j = 0; t && j < t.length; j++) { if (t[j].mode === 'showing') { t[j].mode = 'hidden'; } } } catch (e) {}
+    if (SUBS.on >= 0) { subUse(-1); }
+    if (PL.mid && typeof PalmServiceBridge !== 'undefined' && (i == null || x.how !== 'tv')) { luna('luna://com.webos.media/setSubtitleEnable', { enable: false, mediaId: PL.mid }); }
+    if (i == null) { toast('Subtítulos desactivados'); return; }
+    if (x.how === 'html') { try { t[x.k].mode = 'showing'; } catch (e2) {} }
+    else if (x.how === 'ext') { subUse(x.k); }
+    else if (PL.mid) { luna('luna://com.webos.media/setSubtitleEnable', { enable: true, mediaId: PL.mid }); luna('luna://com.webos.media/selectTrack', { type: 'text', index: x.k, mediaId: PL.mid }); }
+    toast('Subtítulos: ' + x.n);
+  }
+  /* otro enlace (por ejemplo, el mismo título en otro idioma): se guarda el minuto y se retoma al cargar */
+  function cambiarFuente(url) {
+    if (!V || !PL) { return; }
+    var at = V.currentTime || 0;
+    PL.altOn = url; PL.urls = [url];
+    plOpen(0, at);
   }
 
   /* ================= agregar lista ================= */
@@ -1442,7 +1578,7 @@
     if (SCR && SCR.key && SCR !== PLS) { SCR.key(d); }
   }
   function init() {
-    fit(); window.addEventListener('resize', fit, false);
+    fit(); devLoad(); window.addEventListener('resize', fit, false);
     var app = $('app');
     app.innerHTML =
       '<div id="login" class="scr"><div id="lgBox"></div></div>' +
@@ -1453,7 +1589,7 @@
       '<div id="detBtns"></div><div id="detSeas"></div><div id="detEpsW"><div id="detEps"></div></div></div>' +
       '<div id="pl" class="scr"><div id="vbox"></div><div id="plSpin"><div class="spn"></div><div id="plSpinTx"></div></div>' +
       '<div id="hud"><div id="hudTop"><div id="hudT"></div><div id="hudS"></div></div><div id="hudBot"><div id="bar"><div id="barB"></div><div id="barF"></div><div id="barK"></div><div id="barTip"></div></div>' +
-      '<div id="hudT1"></div><div id="hudT2"></div><div id="hudBtns"></div></div></div><div id="plMsg"></div></div>' +
+      '<div id="hudT1"></div><div id="hudT2"></div><div id="hudBtns"></div></div></div><div id="subBox"></div><div id="plMsg"></div></div>' +
       '<div id="pop"><div id="popBox"><div id="popT"></div><div id="popS"></div><div id="popL"><div id="popLI"></div></div></div></div>' +
       '<div id="toast"></div><div id="boot2">Conectando con tu lista…</div>';
     LOGIN.el = $('login'); DETS.el = $('det'); PLS.el = $('pl');

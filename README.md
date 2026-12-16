@@ -2,7 +2,7 @@
 
 App para televisores LG con webOS (webOS 2 y 3, modelos 2015–2016, y más nuevos) que reproduce tu propia lista IPTV (cuenta Xtream): TV en vivo, películas y series, con un diseño al estilo de las apps de streaming.
 
-Versión actual: **4.0.0** (instalador `instalador/YarcoTV_4.0.0.ipk`)
+Versión actual: **4.1.0** (instalador `instalador/YarcoTV_4.1.0.ipk`)
 
 ## Cómo reproduce
 
@@ -13,6 +13,12 @@ Desde la 4.0 la app se hizo de nuevo y reproduce igual que las apps IPTV comunes
 - Los idiomas y subtítulos se piden a la TV unos segundos después de que la imagen ya avanza, y se cambian en «Audio y subtítulos».
 - Si en 75 s la imagen no empieza, sale un aviso con «Reintentar».
 - Canales: se prueba HLS (m3u8) y, si no abre, TS; la app recuerda el que funcionó.
+- El enlace va en `<source>` con su tipo (`application/vnd.apple.mpegurl`, `video/mp2t`, `video/mp4`, `video/x-matroska`) solo si el reproductor dice conocerlo (`canPlayType`); si no, va sin tipo para que nunca se salte el video.
+- `destruirReproductor()` libera el búfer de la TV antes de cada canal o película y al salir (pausa, quita el enlace, `load()`, vacía los subtítulos).
+- Idiomas y subtítulos sin pausar ni recargar: pistas del navegador (`audioTracks` / `textTracks`, leídas en `loadedmetadata`; los subtítulos quedan en `hidden`), pistas que informa la TV, y subtítulos externos `.srt`/`.vtt` dibujados por la app.
+- Saltos: los toques de ◀ ▶ se juntan y el salto se aplica 400 ms después del último.
+- Detección de la TV y salida con `webOSTV.js` (biblioteca oficial de LG, Apache-2.0, ver `codigo/THIRD_PARTY.txt`).
+- En PC, si la página trae `hls.js`, se usa solo como respaldo para HLS; en la TV nunca.
 
 ## Qué trae
 
@@ -26,7 +32,7 @@ Desde la 4.0 la app se hizo de nuevo y reproduce igual que las apps IPTV comunes
 
 ## Instalar
 
-1. Descarga `instalador/YarcoTV_4.0.0.ipk` e instálalo en modo desarrollador (webOS Dev Manager o `ares-install`).
+1. Descarga `instalador/YarcoTV_4.1.0.ipk` e instálalo en modo desarrollador (webOS Dev Manager o `ares-install`).
 2. Si ya tienes una versión 3.x, la app ofrece la 4.0 sola al abrirla («Instalar ahora»).
 
 La app no trae ninguna cuenta ni lista: cada usuario usa la suya.
