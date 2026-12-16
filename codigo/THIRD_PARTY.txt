@@ -1,0 +1,5 @@
+Software de terceros incluido en YarcoTV
+
+webOSTV.js 1.2.13 — LG Electronics, Inc.
+Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+Archivo: codigo/0_webOSTV.js (sin cambios; va al inicio de app/app.js).
