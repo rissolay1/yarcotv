@@ -1,5 +1,5 @@
 {
   "version": "1.0.0",
-  "latest": "4.1.7",
-  "notas": "Subtítulos de texto dentro de los MKV (SRT, ASS): ahora aparecen con su idioma en Audio y subtítulos y se muestran sincronizados. Se quitó la búsqueda en OpenSubtitles."
+  "latest": "4.1.8",
+  "notas": "Modo ligero para TVs con Chrome 38 / webOS 2: arranque con colchón, saltos que ya no pasan al siguiente capítulo, destrabe automático, catálogo sin animaciones, y para listas difíciles: sigue redirecciones, prueba http si https falla, prueba .m3u8 si .ts falla y muestra el código de error."
 }

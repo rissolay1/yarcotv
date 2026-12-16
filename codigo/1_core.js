@@ -4,7 +4,7 @@
    el video carga; los idiomas se piden cuando el video ya avanza. */
 (function () {
   'use strict';
-  var VERSION = '4.1.7';
+  var VERSION = '4.1.8';
   /* versión de fábrica: a la que se puede volver desde Ajustes si una actualización futura falla */
   var FAB_VER = '4.1.2';
   var FAB_URL = window.RT_FABURL || 'https://raw.githubusercontent.com/rissolay1/yarcotv/fabrica-' + FAB_VER + '/app/';
@@ -35,7 +35,7 @@
     return h ? h + ':' + pad(m) + ':' + pad(x) : m + ':' + pad(x);
   }
   /* carátulas de TMDB en tamaño chico (w300) y fondos en w780: menos memoria gráfica en la TV */
-  function small(url, w) { return String(url || '').replace(/(image\.tmdb\.org\/t\/p\/)(original|w\d+)\//, '$1' + (w || 'w300') + '/'); }
+  function small(url, w) { return String(url || '').replace(/(image\.tmdb\.org\/t\/p\/)(original|w\d+)\//, '$1' + (w || (esWebOS2 ? 'w185' : 'w300')) + '/'); }
   function bg(e, url) { if (e) { e.style.backgroundImage = url ? 'url("' + String(url).replace(/"/g, '%22') + '")' : ''; } }
   function cleanName(s) { return String(s || '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, ''); }
 
@@ -91,9 +91,22 @@
   var WEBOS = window.webOS || null;
   var IS_TV = typeof window.PalmSystem !== 'undefined' || !!(WEBOS && WEBOS.platform && WEBOS.platform.tv);
   var DEV = { model: '', sdk: '' };
+  /* ---------- esWebOS2: TVs con el navegador Chrome 38 (o WebKit 538 sin Chrome) ----------
+     Solo con esta bandera se activan los arreglos de video y el modo ligero; en TVs más nuevas nada cambia.
+     Ajustes › «Modo ligero» permite forzarlo (v4_w2 = 'on' / 'off'). */
+  var esWebOS2 = false;
+  function w2Detect() {
+    var f = store.get('v4_w2', ''), auto = UA.indexOf('Chrome/38') !== -1 || OLDWK || /^[12]\./.test(DEV.sdk || '');
+    if (window.RT_W2 != null) { f = window.RT_W2 ? 'on' : 'off'; }
+    esWebOS2 = f === 'on' ? true : f === 'off' ? false : auto;
+    W2AUTO = auto;
+    try { cls(document.documentElement, 'webos2', esWebOS2); if (document.body) { cls(document.body, 'webos2', esWebOS2); } } catch (e) {}
+    return esWebOS2;
+  }
+  var W2AUTO = false;
   /* se pide una sola vez al arrancar (nunca durante un video) */
   function devLoad() {
-    try { if (IS_TV && WEBOS && WEBOS.deviceInfo) { WEBOS.deviceInfo(function (d) { DEV.model = (d && d.modelName) || ''; DEV.sdk = (d && (d.sdkVersion || d.version)) || ''; }); } } catch (e) {}
+    try { if (IS_TV && WEBOS && WEBOS.deviceInfo) { WEBOS.deviceInfo(function (d) { DEV.model = (d && d.modelName) || ''; DEV.sdk = (d && (d.sdkVersion || d.version)) || ''; w2Detect(); }); } } catch (e) {}
   }
   /* salir de la app como pide LG (tecla Atrás en el inicio) */
   function appExit() {

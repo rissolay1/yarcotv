@@ -199,8 +199,10 @@
     if (POP) { popKey(d); return; }
     if (SCR && SCR.key && SCR !== PLS) { SCR.key(d); }
   }
+  /* en modo ligero, con un video en pantalla no se hace ningún trabajo de fondo */
+  function bgBusy() { return esWebOS2 && SCR === PLS; }
   function init() {
-    fit(); devLoad(); window.addEventListener('resize', fit, false);
+    w2Detect(); fit(); devLoad(); window.addEventListener('resize', fit, false);
     var app = $('app');
     app.innerHTML =
       '<div id="login" class="scr"><div id="lgBox"></div></div>' +
@@ -229,7 +231,7 @@
     if (!accts.length) { ready(); showScreen(LOGIN, {}); return; }
     var lastKey = store.get('v4_cur', ''), first = accts[0];
     for (var i = 0; i < accts.length; i++) { if (srcKey(accts[i]) === lastKey) { first = accts[i]; } }
-    login(first, function () { store.set('v4_cur', SRC); ready(); showScreen(MAIN); openView(0); setTimeout(function () { checkUpdate(false); }, 8000); setTimeout(fabSnapshot, 12000); },
+    login(first, function () { store.set('v4_cur', SRC); ready(); showScreen(MAIN); openView(0); setTimeout(function upd() { if (bgBusy()) { setTimeout(upd, 60000); return; } checkUpdate(false); }, 8000); setTimeout(function fab() { if (bgBusy()) { setTimeout(fab, 60000); return; } fabSnapshot(); }, 12000); },
       function (e) { ready(); showScreen(LOGIN, {}); $('lgMsg').innerHTML = esc(e); $('lgH').value = first.host; $('lgU').value = first.user; $('lgP').value = first.pass; });
   }
   var _login = login;
@@ -237,5 +239,5 @@
 
   /* la página de arranque (boot.js) carga este archivo cuando el cuerpo ya existe */
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', init, false); } else { init(); }
-  window.YarcoTV = { version: VERSION, state: function () { return { screen: SCR === MAIN ? 'main' : SCR === DETS ? 'det' : SCR === PLS ? 'pl' : SCR === LOGIN ? 'login' : '?', view: NAV[MAIN.view].id, zone: MAIN.zone, subs: { on: SUBS.on, off: SUBS.off, n: SUBS.list.length }, pl: PL ? { started: PL.started, live: PL.live, hud: PL.hud, zone: PL.zone, acc: PL.acc, url: PL.urls && PL.urls[PL.ui] ? 'ok' : '' } : null }; } };
+  window.YarcoTV = { version: VERSION, state: function () { return { screen: SCR === MAIN ? 'main' : SCR === DETS ? 'det' : SCR === PLS ? 'pl' : SCR === LOGIN ? 'login' : '?', view: NAV[MAIN.view].id, zone: MAIN.zone, w2: esWebOS2, subs: { on: SUBS.on, off: SUBS.off, n: SUBS.list.length }, pl: PL ? { w2: [PL.w2url, PL.w2final, Object.keys(PL.w2tried || {}).length, PL.ui, PL.seq], seekingFlag: !!PL.isSeeking, started: PL.started, live: PL.live, hud: PL.hud, zone: PL.zone, acc: PL.acc, url: PL.urls && PL.urls[PL.ui] ? 'ok' : '' } : null }; } };
 }());

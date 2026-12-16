@@ -449,6 +449,13 @@
           { t: 'HLS (m3u8)', sel: fmt === 'm3u8', ok: function () { store.set('v4_livefmt_' + SRC, 'm3u8'); setBuild(); } },
           { t: 'TS', sel: fmt === 'ts', ok: function () { store.set('v4_livefmt_' + SRC, 'ts'); setBuild(); } }]);
       } },
+      { t: 'Modo ligero (webOS 2)', v: (store.get('v4_w2', '') === 'on' ? 'Activado' : store.get('v4_w2', '') === 'off' ? 'Desactivado' : 'Automático · ' + (W2AUTO ? 'activo' : 'apagado')), ok: function () {
+        var m = store.get('v4_w2', '');
+        pop('Modo ligero (webOS 2)', 'Para TVs con el navegador Chrome 38: arranque con colchón, saltos más seguros, catálogo sin animaciones y carátulas más livianas. En TVs más nuevas no hace falta.', [
+          { t: 'Automático (esta TV: ' + (W2AUTO ? 'sí' : 'no') + ')', sel: !m, ok: function () { store.del('v4_w2'); w2Detect(); resetViews(); setBuild(); } },
+          { t: 'Activado', sel: m === 'on', ok: function () { store.set('v4_w2', 'on'); w2Detect(); resetViews(); setBuild(); } },
+          { t: 'Desactivado', sel: m === 'off', ok: function () { store.set('v4_w2', 'off'); w2Detect(); resetViews(); setBuild(); } }]);
+      } },
       { t: 'Borrar «Continuar viendo»', v: '', ok: function () { pop('¿Borrar «Continuar viendo»?', 'Se olvida por dónde ibas en cada película y serie de esta lista.', [{ t: 'Borrar', ok: function () { store.del('v4_h_' + SRC); toast('Listo'); } }, { t: 'Cancelar' }], { f: 1 }); } },
       { t: 'Buscar actualizaciones', v: 'Versión ' + VERSION, ok: function () { checkUpdate(true); } },
       { t: 'Versión de fábrica', v: (window.RT_FAB || VERSION === FAB_VER ? 'En uso · ' : 'Volver a la ') + FAB_VER, ok: fabMenu },
