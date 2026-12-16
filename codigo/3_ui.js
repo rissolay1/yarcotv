@@ -88,6 +88,15 @@
       for (var i = 0; i < q.length; i++) { var e = q[i]; if (e._url && e._idx >= 0 && e._shown !== e._url) { e._shown = e._url; bg(e._im, e._url); cls(e, 'img', true); } }
     }, 180);
   }
+  /* webOS 2: anular las carátulas en espera y, al volver del video, recargar las que se cortaron */
+  var W2STOPPED = false;
+  function imgCancel() { clearTimeout(IMGT); IMGQ = []; }
+  function imgReload() {
+    var a = document.querySelectorAll('.cdI, .epI, #hero, #detBg, #detPo');
+    for (var i = 0; i < a.length; i++) {
+      (function (e) { var b = e.style.backgroundImage; if (b && b !== 'none') { e.style.backgroundImage = 'none'; setTimeout(function () { e.style.backgroundImage = b; }, 0); } }(a[i]));
+    }
+  }
   function slotFill(c, it, prog) {
     var url = small((it.k === 'ep' ? (it.simg || it.img) : it.img) || ''), name = it.k === 'ep' ? (it.sname || '') + ' T' + it.season + ':E' + it.num : it.name;
     if (c._url !== url) {

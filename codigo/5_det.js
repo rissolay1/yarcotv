@@ -30,13 +30,13 @@
         $('detCast').innerHTML = (inf.cast ? 'Reparto: ' + esc(inf.cast) : '') + (inf.director ? '<br>Dirección: ' + esc(inf.director) : '');
         if (inf.back) { bg($('detBg'), small(inf.back, 'w780')); $('detBg').style.opacity = '1'; }
         if (inf.poster) { bg($('detPo'), small(inf.poster, 'w342')); }
-        if (inf.ext && mine.k === 'movie') { mine.ext = inf.ext; subsProbe(mine, function () {}); }
+        if (inf.ext && mine.k === 'movie') { mine.ext = inf.ext; if (!esWebOS2) { subsProbe(mine, function () {}); } }
         if (mine.k === 'series') {
           var last = seriesLast(mine);
           DET.sf = 0;
           if (last) { for (var s = 0; s < inf.seasons.length; s++) { if (inf.seasons[s].n === last.it.season) { DET.sf = s; } } }
           detSeasons(); detEpisodes(last ? last.it.id : null);
-          if (DET.eps && DET.eps[DET.ef]) { subsProbe(DET.eps[DET.ef], function () {}); }
+          if (DET.eps && DET.eps[DET.ef] && !esWebOS2) { subsProbe(DET.eps[DET.ef], function () {}); }
           if (DET.auto) { DET.auto = false; detPlayMain(); return; }
         }
         detButtons(); detPaint();
@@ -74,7 +74,7 @@
   };
   /* al quedarse en un capítulo, se leen sus subtítulos (sin ningún video abierto) */
   var DPT = 0;
-  function detProbeLater() { clearTimeout(DPT); subsAbort(); var ep = DET.eps && DET.eps[DET.ef]; DPT = setTimeout(function () { if (SCR === DETS && ep) { subsProbe(ep, function () {}); } }, 350); }
+  function detProbeLater() { clearTimeout(DPT); subsAbort(); var ep = DET.eps && DET.eps[DET.ef]; DPT = setTimeout(function () { if (SCR === DETS && ep && !esWebOS2) { subsProbe(ep, function () {}); } }, 350); }
   function seriesLast(s) { var h = hist(); for (var i = 0; i < h.length; i++) { if (h[i].it.k === 'ep' && h[i].it.sid === s.id) { return h[i]; } } return null; }
   /* siguiente capítulo después de uno terminado */
   function nextEp(ep) {

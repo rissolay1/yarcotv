@@ -222,7 +222,7 @@
   }
   function ebmlStr(s, a, n) { return bytes(s.substr(a, n)).replace(/\0+$/, ''); }
   function ebmlUint(s, a, n) { var v = 0; for (var k = 0; k < n; k++) { v = v * 256 + B(s, a + k); } return v; }
-  function mkvTracks(s, a, n) {
+  function mkvTracks(s, a, n, meta) {
     var out = [];
     ebmlEach(s, a, Math.min(s.length, a + n), function (id, st, sz) {
       if (id !== 0xAE) { return; }
@@ -247,6 +247,8 @@
         }
       });
       if (t.type === 17) { out.push({ lang: t.lang || 'eng', name: t.name, forced: t.forced, codec: t.codec, fmt: 'mkv', num: t.num, comp: t.comp }); }
+      if (meta && t.type === 1 && !meta.v) { meta.v = t.codec; }   /* códec de video (V_MPEGH/ISO/HEVC = H.265) */
+      if (meta && t.type === 2) { meta.a = (meta.a ? meta.a + ',' : '') + t.codec; }
     });
     return out;
   }
@@ -257,7 +259,7 @@
       if (id !== 0x18538067) { return; }
       mk.seg = st;
       ebmlEach(s, st, s.length, function (id2, s2, z2) {
-        if (id2 === 0x1654AE6B) { tracks = mkvTracks(s, s2, z2); }
+        if (id2 === 0x1654AE6B) { tracks = mkvTracks(s, s2, z2, mk); }
         else if (id2 === 0x1549A966) { ebmlEach(s, s2, s2 + z2, function (id3, s3, z3) { if (id3 === 0x2AD7B1) { mk.ts = ebmlUint(s, s3, z3) || 1000000; } }); }
         else if (id2 === 0x114D9B74) {
           ebmlEach(s, s2, s2 + z2, function (id3, s3, z3) {
@@ -278,7 +280,7 @@
     if (mk.seg >= 0 && tracksPos >= 0) {
       rangeGet(url, mk.seg + tracksPos, 262144, function (t) {
         var r = null;
-        if (t) { ebmlEach(t, 0, t.length, function (id, st, sz) { if (id === 0x1654AE6B) { r = mkvTracks(t, st, sz); } return false; }); }
+        if (t) { ebmlEach(t, 0, t.length, function (id, st, sz) { if (id === 0x1654AE6B) { r = mkvTracks(t, st, sz, mk); } return false; }); }
         done(r);
       });
       return;
@@ -393,6 +395,7 @@
   }
   /* antes de abrir el video: si todavía no se leyeron sus subtítulos, se leen (máximo 3 s) */
   function withSubs(it, fn) {
+    if (esWebOS2) { fn(); return; }   /* webOS 2: el video arranca ya; los subtítulos del archivo se leen al abrir el menú */
     var k = 'v4_sp_' + SRC + '_' + hKey(it), done = false;
     if (!it || (it.k !== 'movie' && it.k !== 'ep') || SPROBE[k] !== undefined || store.get(k, undefined) !== undefined) { fn(); return; }
     var go = function () { if (!done) { done = true; fn(); } };
