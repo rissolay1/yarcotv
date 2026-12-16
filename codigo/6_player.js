@@ -50,6 +50,7 @@
     if (PL && PL.tb) { try { PL.tb.cancel(); } catch (e) {} PL.tb = null; }
     if (PL && PL.hls) { try { PL.hls.destroy(); } catch (e0) {} PL.hls = null; }
     SUBS.cues = []; SUBS.i = 0; SUBS.on = -1; SUBS.emb = null; subShow('');
+    var sbx = $('subBox'); if (sbx) { sbx.style.display = ''; }   /* «Desactivado» oculta la capa solo en ese video */
     if (!V) { return; }
     var v = V; V = null;
     try { v.pause(); } catch (e1) {}
@@ -104,7 +105,11 @@
     /* el canal que se estaba viendo queda marcado en la lista */
     if (it && it.k === 'live' && LIVE.ch && LIVE.list === (PLsaved && PLsaved.list)) { LIVE.ch.f = PLsaved.idx; LIVE.ch.first = -1; LIVE.ch.inner.innerHTML = ''; LIVE.ch.rows = {}; LIVE.ch.paint(); }
   }
-  function plSave() { if (PL && !PL.live && V && PL.started) { histSave(PL.it, V.currentTime || 0, V.duration || 0); } }
+  function plSave() {
+    if (!PL || PL.live || !V || !PL.started) { return; }
+    if (PL.w2back && (V.currentTime || 0) < 3) { return; }   /* webOS 2: volvió a 0:00 por un salto fallido: se conserva el punto guardado */
+    histSave(PL.it, V.currentTime || 0, V.duration || 0);
+  }
 
   /* abrir la dirección n (en vivo: 0 = formato preferido, 1 = el otro) */
   function plOpen(n, at, alt) {
@@ -212,6 +217,7 @@
     if (n === 'playing' && PL.metaRead) { htmlTracks(); }   /* la TV puede tardar en anunciar subtítulos internos */
     if (n === 'canplaythrough') { PL.w2ct = true; }
     if (n === 'seeked' || n === 'playing') { PL.isSeeking = false; }
+    if (n === 'seeked' && esWebOS2 && PL.w2pre != null) { w2SeekCheck(); }
     if (n === 'seeked' && PL.w2resume) { PL.w2resume = false; clearTimeout(PL.w2rt); if (!PL.userPause) { vPlay(); } }
     /* el atasco se da por terminado solo cuando la imagen avanza de verdad */
     if (n === 'playing' || (n === 'timeupdate' && PL.w2stall && V && V.currentTime > PL.w2stallC + 0.25)) { PL.w2stall = 0; }
@@ -245,6 +251,18 @@
       else { reopen('error ' + code); }
     }
   }
+  /* webOS 2: si al adelantar la TV dejó el video en 0:00 (archivos pesados, 4K), se bloquean los saltos,
+     se vuelve al punto donde estaba y se guarda ese punto para no perder el progreso */
+  function w2SeekCheck() {
+    if (!PL || !V || PL.w2pre == null) { return; }
+    var pre = PL.w2pre, goal = PL.w2goal || 0, c = V.currentTime || 0;
+    PL.w2pre = null;
+    if (c < 3 && goal > 10 && Math.abs(goal - c) > 10) {
+      PL.w2noSeek = true; PL.seeking = false; PL.isSeeking = false;
+      w2NoSeekMsg();
+      if (pre > 3) { histSave(PL.it, pre, V.duration || 0); PL.w2back = true; try { V.currentTime = pre; } catch (e) {} }
+    }
+  }
   /* cada segundo: ¿la imagen avanza? */
   function watch(seq) {
     if (!PL || PL.seq !== seq || !V) { return; }
@@ -275,6 +293,7 @@
     if (esWebOS2 && PL.w2stall && t - PL.w2stall > 3000 && !PL.userPause && !PL.w2resume) {
       if (bufAhead() > 0.5) { PL.w2stall = t; PL.w2kicks = (PL.w2kicks || 0) + 1; vPlay(); }
     }
+    if (PL.seeking && esWebOS2 && PL.w2pre != null && !V.seeking && t - PL.seekAt > 1500) { w2SeekCheck(); }
     if (PL.seeking) {
       if (Math.abs(c - PL.seekGoal) < 30 && c !== PL.seekC0 && !V.paused) { PL.seeking = false; spin(false); }
       else if (t - PL.seekAt > 2000) { spin(true, 'Buscando el punto…'); }
@@ -469,8 +488,26 @@
     hudShow(true); barPaint();
     clearTimeout(PL.seekT); PL.seekT = setTimeout(function () { var goal = PL.accBase + PL.acc; PL.acc = 0; seekTo(goal); hudLater(); }, esWebOS2 ? 500 : 400);
   }
+  /* webOS 2: tramo en el que la TV dice que se puede saltar (video.seekable); null si no hay ninguno usable */
+  function w2Seekable() {
+    var sk = V && V.seekable, a = 0, b = 0;
+    try { if (sk && sk.length > 0) { a = sk.start(0); b = sk.end(sk.length - 1); } } catch (e) { return null; }
+    if (!sk || !sk.length || !b || !isFinite(b) || b <= a + 5) { return null; }
+    return { a: a, b: b };
+  }
+  function w2NoSeekMsg() {
+    var big = V && (V.videoWidth > 1920 || V.videoHeight > 1088);
+    toast(big ? 'Este video 4K no permite adelantar en webOS 2.0' : 'Este video no permite adelantar en webOS 2.0', 4000);
+  }
   function seekTo(s, tries) {
     if (!V || !PL.started) { return; }
+    if (esWebOS2) {
+      /* webOS 2: solo dentro del tramo que la TV dice que se puede saltar; si no hay tramo (0 / Infinity)
+         o el video ya volvió a 0:00 al adelantar, no se salta: así no se pierde el punto de la película */
+      var R = PL.w2noSeek ? null : w2Seekable();
+      if (!R) { if (V.readyState < 2 && (tries || 0) < 12) { var v1 = V; setTimeout(function () { if (V === v1) { seekTo(s, (tries || 0) + 1); } }, 250); return; } PL.acc = 0; barPaint(); w2NoSeekMsg(); return; }
+      s = Math.max(R.a, Math.min(s, R.b - 5));
+    }
     var d = V.duration && isFinite(V.duration) ? V.duration : 0;
     if (d) { s = Math.min(s, Math.max(0, d - 5)); }   /* nunca al final exacto: evita un 'ended' falso */
     s = Math.max(0, s);
@@ -479,7 +516,7 @@
       /* webOS 2: solo con datos listos; pausa, salto y se reanuda en 'seeked' */
       if (V.readyState < 2 && (tries || 0) < 12) { var v0 = V; setTimeout(function () { if (V === v0) { seekTo(s, (tries || 0) + 1); } }, 250); barPaint(); return; }
       try { V.pause(); } catch (e0) {}
-      PL.w2resume = true;
+      PL.w2resume = true; PL.w2pre = V.currentTime || 0; PL.w2goal = s;
       try { V.currentTime = s; } catch (e1) {}
       clearTimeout(PL.w2rt); PL.w2rt = setTimeout(function () { if (PL && PL.w2resume) { PL.w2resume = false; PL.isSeeking = false; if (!PL.userPause) { vPlay(); } } }, 6000);
       barPaint(); return;
@@ -704,18 +741,33 @@
   function tracksMenu(fk) {
     if (typeof fk !== 'string') { fk = null; }
     var T = PL.tr, H = PL.html || { audio: [], subs: [] }, o = [], i, isTv = typeof PalmServiceBridge !== 'undefined' && PL.mid;
-    var aList = [], aMode = 'tv', guess = false;
+    var aList = [], aMode = 'tv', guess = false, aNote = '';
+    var AL = esWebOS2 && !PL.live ? audKnown(PL.it) : null;
     if (H.audio.length > 1 || (H.audio.length && !T.audio.length)) { aList = H.audio.slice(0); aMode = 'html'; }
+    else if (esWebOS2) {
+      /* webOS 2: el navegador no da video.audioTracks en MKV: los idiomas se leen de la cabecera del archivo.
+         Nunca se inventan pistas: si hay una sola, o la TV no deja cambiarlas, se muestra solo la que suena. */
+      if (AL && AL.length) {
+        if (AL.length > 1 && isTv) { for (i = 0; i < AL.length; i++) { aList.push(audLabel(AL[i], i)); } }
+        else {
+          var di = 0; for (i = 0; i < AL.length; i++) { if (AL[i].def) { di = i; break; } }
+          aList = [audLabel(AL[di], di, AL.length === 1) + (AL.length === 1 ? ' (Pista única en webOS 2.0)' : ' (la única que esta TV deja usar)')];
+          aMode = 'none'; PL.aSel = 0;
+          if (AL.length > 1) { aNote = 'Este archivo trae ' + AL.length + ' audios, pero webOS 2.0 no deja cambiarlos dentro de la app.'; }
+        }
+      } else if (T.audio.length) { aList = T.audio.slice(0); }
+    }
     else if (T.audio.length) { aList = T.audio.slice(0); }
     else if (isTv) { aList = ['Audio 1', 'Audio 2', 'Audio 3']; guess = true; }
     o.push({ t: 'AUDIO', hd: true });
-    if (!aList.length) { o.push({ t: 'Original', sel: true }); }
+    if (!aList.length) { o.push({ t: esWebOS2 && !PL.live && AL === undefined && !PL.probeTried ? 'Audio (leyendo el idioma…)' : 'Audio original', sel: true }); }
+    if (esWebOS2 && !PL.live && PL.probeTried && AL === undefined) { aNote = 'No se pudo leer el archivo para saber sus idiomas.'; }
     for (i = 0; i < aList.length; i++) { (function (i) { o.push({ fk: 'a' + i, t: aList[i], sel: (PL.aSel || 0) === i && !PL.altOn, ok: function () { setAudio(i, aList[i], aMode); } }); }(i)); }
     /* otro idioma que la lista da como otro enlace: se cambia guardando el minuto */
     var alts = PL.it.alts || [];
     for (i = 0; i < alts.length; i++) { (function (a) { o.push({ t: a.name + ' (otro enlace)', sel: PL.altOn === a.url, ok: function () { cambiarFuente(a.url); } }); }(alts[i])); }
     o.push({ t: 'SUBTÍTULOS', hd: true });
-    o.push({ fk: 'off', t: 'Desactivados', sel: PL.sSel == null, ok: function () { setSub(null); } });
+    o.push({ fk: 'off', t: esWebOS2 ? 'Desactivado' : 'Desactivados', sel: PL.sSel == null, ok: function () { setSub(null); } });
     /* subtítulos: los que conoce el navegador; si no, los que informa la TV; si la TV no dice
        nada, los que se leyeron del archivo en la ficha (Español, Inglés…); y si tampoco se
        pudieron leer, opciones numeradas que igual se le piden a la TV */
@@ -725,17 +777,18 @@
        3) los de texto dentro de un MKV (la app los lee por Range y los dibuja);
        4) los externos (.srt / .vtt). */
     var sList = [], probe = subsKnown(PL.it), mkvOnly = false;
-    if (esWebOS2 && !PL.live && probe == null && !PL.probing && PL.started && !H.subs.length) {
+    if (esWebOS2 && !PL.live && (probe == null || AL === undefined) && !PL.probing && !PL.probeTried && PL.started && !H.subs.length) {
+      if (probe != null) { var pk = 'v4_sp_' + SRC + '_' + hKey(PL.it); delete SPROBE[pk]; store.del(pk); probe = null; }
       PL.probing = true; var sq = PL.seq;
-      subsProbe(PL.it, function () { if (PL && PL.seq === sq) { PL.probing = false; tracksRefresh(); } });
+      subsProbe(PL.it, function () { if (PL && PL.seq === sq) { PL.probing = false; PL.probeTried = true; tracksRefresh(); } });
     }
     for (i = 0; i < H.subs.length; i++) { sList.push({ n: H.subs[i].n, how: 'html', k: H.subs[i].i }); }
     if (!sList.length && probe && probe.length) {
       for (i = 0; i < probe.length; i++) {
         var p = probe[i], isMp4 = p.fmt === 'mp4' || (!p.fmt && /^(mp4|m4v|mov)$/i.test(PL.it.ext || ''));
         if (isMp4 && (!p.codec || /^(tx3g|wvtt|text|stpp)$/.test(p.codec)) && p.codec !== 'stpp') { sList.push({ n: subLabel(p, i), how: 'emb', k: i }); }
-        else if (p.fmt === 'mkv' && mkvTextCodec(p.codec)) { sList.push({ n: subLabel(p, i), how: 'emb', k: i, mkv: true }); }
-        else if (p.fmt === 'mkv') { sList.push({ n: subLabel(p, i) + ' (imagen)', how: 'img', k: i }); mkvOnly = true; }
+        else if (p.fmt === 'mkv' && mkvTextCodec(p.codec)) { sList.push({ n: (esWebOS2 ? 'Subtítulo ' : '') + subLabel(p, i), how: 'emb', k: i, mkv: true }); }
+        else if (p.fmt === 'mkv') { sList.push({ n: (esWebOS2 ? 'Subtítulo ' : '') + subLabel(p, i) + ' (imagen)', how: 'img', k: i }); mkvOnly = true; }
         else { mkvOnly = true; }
       }
     }
@@ -748,12 +801,22 @@
       o.push({ t: 'Atrasar 0.5 s (salen después)', fk: 'sy+', keep: true, ok: function () { SUBS.off = Math.round((SUBS.off + 0.5) * 10) / 10; SUBS.i = 0; SUBS.last = null; subTick(); tracksMenu('sy+'); } });
     }
     var note = guess ? 'La TV no dio los nombres de los idiomas: prueba los números.' : (PL.started ? '' : 'Espera a que empiece el video.');
+    if (aNote) { note = (note ? note + ' ' : '') + aNote; }
+    if (esWebOS2 && !PL.live) { note = (note ? note + ' ' : '') + 'Si ves subtítulos que no elegiste, apágalos en la TV: Ajustes › Accesibilidad › Subtítulos.'; }
     if (PL.probing) { note = (note ? note + ' ' : '') + 'Leyendo los subtítulos del archivo…'; }
     if (mkvOnly) { note = (note ? note + ' ' : '') + 'Los subtítulos marcados «imagen» (PGS/VobSub) no se pueden dibujar; los de texto sí.'; }
     var f = null;
     if (fk) { for (i = 0; i < o.length; i++) { if (o[i].fk === fk) { f = i; break; } } }
     pop('Audio y subtítulos', note, o, { f: f });
     POP.tag = 'tracks';
+  }
+  /* nombre de un audio leído del archivo: «Audio Español», «Audio Inglés»… (latino / España si el nombre lo dice) */
+  function audLabel(p, i, one) {
+    var k = String(p.lang || '').toLowerCase(), n = LANGS.hasOwnProperty(k) && LANGS[k] ? LANGS[k] : '', x = String(p.name || '');
+    if (/latin|lat\b|419|m[eé]x/i.test(x + ' ' + k) && /^Español$/.test(n)) { n = 'Español latino'; }
+    if (/castell|spain|españa|\bes-es\b/i.test(x + ' ' + k) && /^Español/.test(n)) { n = 'Español (España)'; }
+    if (!n) { n = k && k !== 'und' ? k.toUpperCase() : 'sin idioma' + (one ? '' : ' (pista ' + (i + 1) + ')'); }   /* pista real sin idioma en el archivo */
+    return 'Audio ' + n;
   }
   /* nombre de un subtítulo leído del archivo: idioma + forzados / latino si el archivo lo indica */
   function subLabel(p, i) {
@@ -766,6 +829,7 @@
   }
   /* cambio de idioma sin recargar el enlace ni perder lo cargado */
   function setAudio(i, name, mode) {
+    if (mode === 'none') { toast(name.replace(/ \(.*\)$/, '') + ': es el audio que suena.'); return; }
     PL.aSel = i; PL.altOn = null;
     if (mode === 'html' && V && V.audioTracks) {
       for (var j = 0; j < V.audioTracks.length; j++) { try { V.audioTracks[j].enabled = j === i; } catch (e) {} }
@@ -774,14 +838,21 @@
       /* la TV aplica el audio nuevo al moverse un poco */
       var c = V.currentTime; setTimeout(function () { try { if (V) { V.currentTime = Math.max(0, c - 1); } } catch (e2) {} }, 300);
     }
-    toast('Audio: ' + name);
+    toast(/^Audio /.test(name) ? name : 'Audio: ' + name);
   }
   function setSub(i, x) {
     PL.sSel = i; PL.subX = x || null;
     var t = V && V.textTracks, j;
     try { for (j = 0; t && j < t.length; j++) { if (t[j].mode === 'showing') { t[j].mode = 'hidden'; } } } catch (e) {}
-    if (SUBS.on >= 0) { subUse(-1); }
-    if (i == null) { toast('Subtítulos desactivados'); return; }
+    if (SUBS.on >= 0 || SUBS.emb) { subUse(-1); }
+    var sb = $('subBox');
+    if (i == null) {
+      SUBS.emb = null; SUBS.cues = []; SUBS.last = null; subShow('');
+      if (esWebOS2 && sb) { sb.style.display = 'none'; }
+      toast(esWebOS2 ? 'Subtítulos: Desactivado. Si la TV sigue mostrando subtítulos: Ajustes › Accesibilidad › Subtítulos.' : 'Subtítulos desactivados', esWebOS2 ? 6000 : 0);
+      return;
+    }
+    if (sb) { sb.style.display = ''; }
     if (x.how === 'html') { try { t[x.k].mode = 'showing'; } catch (e2) {} }
     else if (x.how === 'ext') { subUse(x.k); }
     else if (x.how === 'emb') { subEmb(x); return; }

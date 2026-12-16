@@ -2,7 +2,7 @@
 
 App para televisores LG con webOS (webOS 2 y 3, modelos 2015–2016, y más nuevos) que reproduce tu propia lista IPTV (cuenta Xtream): TV en vivo, películas y series, con un diseño al estilo de las apps de streaming.
 
-Versión actual: **4.2.0** (instalador `instalador/YarcoTV_4.2.0.ipk`)
+Versión actual: **4.2.1** (instalador `instalador/YarcoTV_4.2.1.ipk`)
 
 ## Cómo reproduce
 
@@ -22,6 +22,15 @@ Desde la 4.0 la app se hizo de nuevo y reproduce igual que las apps IPTV comunes
 - `appinfo.json` declara `requiredPermissions: ["media.operation", "media.query"]` para las llamadas a `com.webos.media` (en webOS 2 y 3 no hacen falta; en los más nuevos sí). Esas llamadas van dentro de `try/catch` y, si la TV las rechaza, el menú de idiomas sigue funcionando con lo que sepa.
 - En PC, si la página trae `hls.js`, se usa solo como respaldo para HLS; en la TV nunca.
 
+## webOS 2.0 (4.2.1)
+
+Solo en webOS 2.0 (Chrome 38); webOS 3.0 y más nuevos no cambian.
+
+- **Saltos seguros:** antes de adelantar se mira `video.seekable`. Si la TV no da un tramo (vacío, 0 o infinito) el salto no se hace y sale «Este video 4K no permite adelantar en webOS 2.0»; el destino se limita a `[inicio, fin − 5 s]`. Si aun así la TV deja el video en 0:00, la app vuelve al punto donde estaba, bloquea los saltos de ese video y no guarda 0:00 como progreso.
+- **Audio con idiomas reales:** no se inventan «Audio 1/2/3». Los idiomas salen de la cabecera del archivo (MKV: pistas de audio con idioma, nombre y pista por defecto; MP4: pistas `soun`) y se muestran como «Audio Español», «Audio Inglés», «Audio Portugués»… Si hay una sola pista o la TV no deja cambiarla: «Audio Español (Pista única en webOS 2.0)». Con varias pistas el cambio usa la misma llamada de antes (`selectTrack`).
+- **Subtítulos:** «Desactivado», «Subtítulo Español», «Subtítulo Inglés»… leídos del MKV y dibujados por la app sincronizados con el video. «Desactivado» oculta y vacía la capa. Si la TV muestra subtítulos propios, se apagan en Ajustes de la TV › Accesibilidad › Subtítulos (el menú lo recuerda).
+- MKV sin índice de subtítulos: la lectura empieza unos segundos por delante de la imagen, pide trozos más grandes si se atrasa y se realinea sola si encuentra datos ilegibles.
+
 ## Qué trae
 
 - Inicio con portada y filas («Continuar viendo», «Mi lista» y categorías).
@@ -35,7 +44,7 @@ Desde la 4.0 la app se hizo de nuevo y reproduce igual que las apps IPTV comunes
 
 ## Instalar
 
-1. Descarga `instalador/YarcoTV_4.2.0.ipk` e instálalo en modo desarrollador (webOS Dev Manager o `ares-install`).
+1. Descarga `instalador/YarcoTV_4.2.1.ipk` e instálalo en modo desarrollador (webOS Dev Manager o `ares-install`).
 2. Si ya tienes una versión 3.x, la app ofrece la 4.0 sola al abrirla («Instalar ahora»).
 
 La app no trae ninguna cuenta ni lista: cada usuario usa la suya.

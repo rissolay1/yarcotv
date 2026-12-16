@@ -226,7 +226,7 @@
     var out = [];
     ebmlEach(s, a, Math.min(s.length, a + n), function (id, st, sz) {
       if (id !== 0xAE) { return; }
-      var t = { type: 0, num: 0, lang: '', name: '', forced: false, codec: '', comp: null };
+      var t = { type: 0, num: 0, lang: '', name: '', forced: false, codec: '', comp: null, def: 1 };
       ebmlEach(s, st, st + sz, function (id2, s2, z2) {
         if (id2 === 0x83) { t.type = ebmlUint(s, s2, z2); }
         else if (id2 === 0xD7) { t.num = ebmlUint(s, s2, z2); }
@@ -235,6 +235,7 @@
         else if (id2 === 0x22B59D) { t.lang = ebmlStr(s, s2, z2); }
         else if (id2 === 0x536E) { t.name = utf8(s.substr(s2, z2)).replace(/\0+$/, ''); }
         else if (id2 === 0x55AA) { t.forced = ebmlUint(s, s2, z2) === 1; }
+        else if (id2 === 0x88) { t.def = ebmlUint(s, s2, z2); }   /* FlagDefault */
         else if (id2 === 0x6D80) {   /* ContentEncodings: compresión zlib (0) o de cabecera (3) */
           ebmlEach(s, s2, s2 + z2, function (id3, s3, z3) {
             if (id3 !== 0x6240) { return; }
@@ -249,6 +250,8 @@
       if (t.type === 17) { out.push({ lang: t.lang || 'eng', name: t.name, forced: t.forced, codec: t.codec, fmt: 'mkv', num: t.num, comp: t.comp }); }
       if (meta && t.type === 1 && !meta.v) { meta.v = t.codec; }   /* códec de video (V_MPEGH/ISO/HEVC = H.265) */
       if (meta && t.type === 2) { meta.a = (meta.a ? meta.a + ',' : '') + t.codec; }
+      /* pistas de audio reales (idioma y nombre), en el orden del archivo */
+      if (t.type === 2) { out.al = out.al || []; out.al.push({ lang: t.lang || 'eng', name: t.name, def: t.def ? 1 : 0 }); }
     });
     return out;
   }
@@ -313,6 +316,7 @@
             var v = B(s, s3), off = s3 + (v === 1 ? 32 : 20), L = (B(s, off) << 8) | B(s, off + 1);
             ts = u32(s, s3 + (v === 1 ? 20 : 12)) || 1000;
             lang = String.fromCharCode(((L >> 10) & 31) + 96, ((L >> 5) & 31) + 96, (L & 31) + 96);
+            if (esWebOS2 && !/^[a-z]{3}$/.test(lang)) { lang = 'und'; }   /* webOS 2: idioma vacío en el archivo: no se muestran signos raros */
           }
           if (t3 === 'minf') {
             mp4Boxes(s, s3, s3 + z3, function (t4, s4, z4) {
@@ -322,8 +326,9 @@
           }
         });
       });
+      if (h === 'soun') { out.al = out.al || []; out.al.push({ lang: lang && lang !== 'und' ? lang : '', name: '', def: out.al.length ? 0 : 1 }); return; }
       if (h !== 'sbtl' && h !== 'subt' && h !== 'text') { return; }
-      var tr = { lang: lang && lang !== 'und' ? lang : 'eng', name: '', forced: false, codec: codec, fmt: 'mp4' };
+      var tr = { lang: lang && lang !== 'und' ? lang : (esWebOS2 ? '' : 'eng'), name: '', forced: false, codec: codec, fmt: 'mp4' };
       if (withTables) { try { tr.samples = mp4Samples(s, T, ts); } catch (e) { tr.samples = null; } }
       out.push(tr);
     });
@@ -385,6 +390,7 @@
         var slim = null, i;
         if (r) { slim = []; for (i = 0; i < r.length; i++) { slim.push({ lang: r[i].lang, name: r[i].name, forced: r[i].forced, codec: r[i].codec || '', fmt: r[i].fmt || '', num: r[i].num || 0, comp: r[i].comp || null }); if (r[i].samples) { SPTAB[k + '#' + i] = r[i].samples; } } }
         if (r && r.mk) { r.mk.total = total || 0; store.set(k + '_mk', r.mk); }
+        if (r) { store.set(k + '_al', r.al || []); }   /* idiomas de audio reales leídos del archivo (si la lectura falló, se reintenta otra vez) */
         SPROBE[k] = slim; if (slim) { store.set(k, slim); } cb(slim);
       }
       if (!s || s.length < 16) { fin(null); return; }
@@ -421,6 +427,8 @@
       cb(txt.replace(/<[^>]+>/g, '').replace(/\{[^}]*\}/g, '').replace(/^\s+|\s+$/g, ''));
     });
   }
+  /* idiomas de audio leídos de la cabecera: [{lang, name, def}], [] si no se encontró ninguno, undefined si todavía no se leyó */
+  function audKnown(it) { return store.get('v4_sp_' + SRC + '_' + hKey(it) + '_al', undefined); }
   function subsKnown(it) { var k = 'v4_sp_' + SRC + '_' + hKey(it); return SPROBE[k] !== undefined ? SPROBE[k] : store.get(k, null); }
 
 
@@ -611,6 +619,9 @@
     function startAt(t) {
       var p = X.mk.c1, i, dur = durFn ? durFn() : 0, first = X.mk.seg + X.mk.c1;
       S.sync = false; S.upto = -1; S.from = t;
+      /* webOS 2: la lectura va casi a la misma velocidad que la película; si empieza donde está la imagen siempre llega tarde.
+         Se empieza ~12 s más adelante para que cada línea ya esté leída cuando la imagen llegue a ella. */
+      if (esWebOS2 && t > 20) { t += 12; }
       if (X.all.length) {
         for (i = 0; i < X.all.length; i++) { if (X.all[i].t <= t - 1) { p = X.all[i].cp; } else { break; } }
         S.pos = p < 0 ? -1 : X.mk.seg + p; return;
@@ -623,9 +634,13 @@
       if (S.stop || S.busy || S.pos < 0) { return; }
       if (S.upto > now + 25) { return; }
       S.busy = true;
-      rangeGet(url, S.pos, 1048576, function (s) {
+      /* webOS 2: cada pedido al proveedor tarda ~3 s en arrancar; con trozos de 1 MB la lectura va más lenta que la película
+         (los subtítulos nunca alcanzan a la imagen). Si va atrasada se piden trozos de 3 MB y se sigue sin esperar. */
+      var big = esWebOS2 && !S.sync && S.upto >= 0 && S.upto < now + 15;
+      rangeGet(url, S.pos, big ? 4194304 : 1048576, function (s) {
         S.busy = false;
         if (S.stop) { return; }
+        if (esWebOS2) { setTimeout(function () { step(S.now || now); }, 0); }
         if (!s || s.length < 16) { if (++S.fails >= 3) { S.pos = -1; } return; }
         S.fails = 0;
         var i = 0, adv = 0;
@@ -641,10 +656,20 @@
         }
         while (i < s.length - 12) {
           var id = ebmlVint(s, i, true), sz = id && ebmlVint(s, i + id.n, false);
-          if (!sz) { adv = s.length; break; }
+          if (!sz) {
+            /* webOS 2: dato ilegible: en vez de saltar el trozo entero (y caer en medio de la imagen) se busca el siguiente cluster */
+            if (esWebOS2) { S.sync = true; S.tries = 4; adv = Math.max(i, 1); i = 0; break; }
+            adv = s.length; break;
+          }
           var st = i + id.n + sz.n;
           if (id.v === 0x1F43B675) { i = st; continue; }                    /* entrar al cluster */
-          if (id.v === 0xE7) { if (st + sz.v > s.length) { break; } S.tc = ebmlUint(s, st, sz.v); S.upto = S.tc * X.mk.ts / 1e9; i = st + sz.v; continue; }
+          if (id.v === 0xE7) {
+            if (st + sz.v > s.length) { break; }
+            var ntc = ebmlUint(s, st, sz.v), nup = ntc * X.mk.ts / 1e9, dd = durFn ? durFn() : 0;
+            /* webOS 2: un tiempo imposible quiere decir que la lectura se desalineó: se vuelve a buscar un cluster de verdad */
+            if (esWebOS2 && (sz.v > 8 || !(nup >= 0) || (dd > 0 && nup > dd + 60) || (S.upto >= 0 && Math.abs(nup - S.upto) > 300))) { S.sync = true; S.tries = 4; i = st; break; }
+            S.tc = ntc; S.upto = nup; i = st + sz.v; continue;
+          }
           if (id.v === 0xA3 || id.v === 0xA0) {
             if (st + sz.v > s.length) {
               /* bloque cortado: si se ve que es de otra pista, se salta sin bajarlo */
@@ -671,7 +696,9 @@
       });
     }
     return { at: function (t) {
-      var jump = S.from != null && (t < S.from - 1 || (S.upto >= 0 && t > S.upto + 60));
+      S.now = t;
+      /* webOS 2: si la lectura quedó más de 20 s detrás de la imagen, salta a donde va la película */
+      var jump = S.from != null && (t < S.from - 1 || (S.upto >= 0 && t > S.upto + (esWebOS2 ? 20 : 60)));
       if (S.from == null || jump || (S.pos < 0 && !S.dead)) { S.dead = false; startAt(t); }
       step(t);
     }, stop: function () { S.stop = true; }, st: S };

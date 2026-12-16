@@ -1,5 +1,5 @@
 {
   "version": "1.0.0",
-  "latest": "4.2.0",
-  "notas": "webOS 2 (Chrome 38): las películas arrancan al instante (sin consultas previas ni espera de búfer); si un MKV no abre se prueba .mp4 y luego el reproductor de la TV; el cartel de error dice el códec (H.265, AC3, DTS) y la respuesta del servidor."
+  "latest": "4.2.1",
+  "notas": "webOS 2.0: los saltos en películas 4K ya no vuelven a 0:00 (si la TV no deja adelantar, avisa y conserva el punto); el audio muestra los idiomas reales del archivo (sin «Audio 1/2/3» inventados); subtítulos «Desactivado», «Subtítulo Español», «Subtítulo Inglés» dibujados por la app."
 }
