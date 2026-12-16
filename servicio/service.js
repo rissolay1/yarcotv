@@ -151,7 +151,7 @@ function ffReady(cb) {
 
 /* ======================= modo fluido ======================= */
 var FL_HIST = 8 * 1048576;          /* lo primero que entrego FFmpeg se guarda por si la TV se reconecta enseguida */
-var FL_FIRST = 35000;               /* si en 35 s no sale video, se avisa a la app */
+var FL_FIRST = 65000;               /* si en 65 s no sale video, se avisa a la app (hay proveedores que tardan ~35 s en empezar) */
 var FL_TXT = /^(subrip|srt|ass|ssa|webvtt|mov_text|text|tx3g|microdvd|subviewer|stl)/i;
 var FL_SUBDIR = (function () { var d = ['/tmp', os.tmpdir ? os.tmpdir() : '', __dirname]; for (var i = 0; i < d.length; i++) { try { if (d[i]) { fs.accessSync ? fs.accessSync(d[i], 2) : fs.statSync(d[i]); return d[i]; } } catch (e) {} } return __dirname; }());
 var FL = { cur: null, info: {}, sub: null, seq: 0, pend: 0, lastData: 0 };
@@ -186,7 +186,7 @@ function flStart(ff, o, id) {
     media: false, pre: [], preLen: 0, inp: { dur: 0, video: '', audios: [], subs: [] }, mapped: false, err: '', lastSt: null, sb: o.s, live: o.live };
   FL.pend++;
   var a = ['-hide_banner', '-nostats', '-loglevel', 'info', '-nostdin', '-user_agent', UA,
-    '-rw_timeout', o.live ? '20000000' : '45000000', '-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '3',
+    '-rw_timeout', o.live ? '30000000' : '90000000', '-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '3',
     '-probesize', '1500000', '-analyzeduration', '2000000'];
   if (o.live) { a.push('-fflags', '+genpts'); }
   if (o.t > 0 && !o.live) { a.push('-ss', String(o.t)); }
@@ -346,7 +346,7 @@ function icUp(a, bEnd, cb, tries) {
       end(null, r);
     }); } catch (e1) { end(e1); return; }
     IC.up = rq;
-    rq.setTimeout(tries ? 12000 : 8000, function () { try { rq.abort(); } catch (e2) {} end(new Error('el proveedor no responde')); });
+    rq.setTimeout(40000, function () { try { rq.abort(); } catch (e2) {} end(new Error('el proveedor no responde')); });
     rq.on('error', function (e3) { end(e3); });
     rq.end();
   }
@@ -372,9 +372,9 @@ function icHandle(req, res, q) {
     icUp(from, bEnd, function (err, r) {
       if (closed) { if (r) { try { r.destroy(); } catch (e) {} } return; }
       if (err) {
-        logAdd('lectura: ' + err.message + (tries < 2 ? ', se intenta otra vez' : ''));
+        logAdd('lectura: ' + err.message + (tries < 1 ? ', se intenta otra vez' : ''));
         /* el proveedor no respondio: se vuelve a pedir (con direccion nueva), como hacen las apps del celular */
-        if (tries < 2 && latest() && !/no permite saltos/.test(err.message)) { IC.fin = ''; setTimeout(function () { fromUp(from, sent, tries + 1); }, 500); return; }
+        if (tries < 1 && latest() && !/no permite saltos/.test(err.message)) { IC.fin = ''; setTimeout(function () { fromUp(from, sent, tries + 1); }, 500); return; }
         if (!sent) { try { res.writeHead(502); } catch (e2) {} } try { res.end(); } catch (e3) {} return;
       }
       upR = r; IC.up.res = r;

@@ -1,5 +1,5 @@
 {
   "version": "1.0.0",
-  "latest": "3.0.2",
-  "notas": "Arreglo para webOS 3 en adelante, hecho con el diagnóstico de la TV: la app ahora usa el reproductor de la TV igual que la prueba que funcionó (un video nuevo cada vez y sin consultar al reproductor mientras carga). El modo fluido en esas TVs necesita el instalador 3.0.0."
+  "latest": "3.0.3",
+  "notas": "Las películas que el proveedor tarda en enviar ya no dan error: la app espera hasta 60 s y muestra cuántos segundos lleva. Los saltos que se traban se reintentan a los 20 s. El modo fluido en webOS 3 en adelante necesita el instalador 3.0.3."
 }
