@@ -40,18 +40,21 @@
   var CACHE = {}, CORDER = [];
   function clearCache() { CACHE = {}; CORDER = []; INFO = {}; }
   function remember(k, v) { if (!CACHE[k]) { CORDER.push(k); } CACHE[k] = v; while (CORDER.length > 24) { delete CACHE[CORDER.shift()]; } }
-  var WAIT = {};
+  var WAIT = {}, XH = {};
+  /* si el usuario sigue moviéndose, el pedido que ya no se necesita se corta (xhr.abort) */
+  function cancelKey(k) { if (k && WAIT[k] && XH[k] && WAIT[k].length === 1) { XH[k].abort(); delete WAIT[k]; delete XH[k]; } }
   function cached(k, url, ms, map, cb) {
     if (CACHE[k]) { cb(null, CACHE[k]); return; }
     if (WAIT[k]) { WAIT[k].push(cb); return; }
     WAIT[k] = [cb];
     var mine = SRC;
-    httpJson(url, ms, function (d) {
+    XH[k] = httpJson(url, ms, function (d) {
+      delete XH[k]; if (!WAIT[k]) { return; }
       var v = []; try { v = map(d) || []; } catch (e) { v = []; }
       var w = WAIT[k]; delete WAIT[k];
       if (mine === SRC) { remember(k, v); }
       for (var i = 0; i < w.length; i++) { w[i](null, v); }
-    }, function (e) { var w = WAIT[k]; delete WAIT[k]; for (var i = 0; i < w.length; i++) { w[i](e, []); } });
+    }, function (e) { delete XH[k]; var w = WAIT[k]; if (!w) { return; } delete WAIT[k]; for (var i = 0; i < w.length; i++) { w[i](e, []); } });
   }
   var ACT = { movie: ['get_vod_categories', 'get_vod_streams'], series: ['get_series_categories', 'get_series'], live: ['get_live_categories', 'get_live_streams'] };
   function cats(kind, cb) {
@@ -68,6 +71,7 @@
   }
   /* lista de una categoría (catId vacío = todo, solo para buscar) */
   function items(kind, catId, cb) {
+    var key = 'i' + kind + '|' + (catId || '*');
     cats(kind, function (e, cl) {
       var okCats = {}, i; for (i = 0; i < cl.length; i++) { okCats[cl[i].id] = 1; }
       cached('i' + kind + '|' + (catId || '*'), api(ACT[kind][1], catId ? '&category_id=' + encodeURIComponent(catId) : ''), catId ? 45000 : 90000, function (d) {
@@ -80,6 +84,7 @@
         return o;
       }, cb);
     });
+    return key;
   }
   var INFO = {};
   function vodInfo(it, cb) {
@@ -168,9 +173,12 @@
      (en la ficha, cuando no hay ningún video abierto) se leen las primeras partes del archivo
      con pedidos "Range" y se sacan las pistas de subtítulos del encabezado MKV o MP4.
      Se guarda el resultado para no volver a pedirlo. */
-  var SPROBE = {};
+  var SPROBE = {}, PGEN = 0, RG = [];
+  /* corta las lecturas de subtítulos de la ficha que ya no hacen falta */
+  function subsAbort() { PGEN++; while (RG.length) { try { RG.pop().abort(); } catch (e) {} } }
   function rangeGet(url, from, len, cb) {
     var x = new XMLHttpRequest(), done = false, tm;
+    RG.push(x); if (RG.length > 8) { RG.shift(); }
     function end(txt, total) { if (done) { return; } done = true; clearTimeout(tm); try { x.abort(); } catch (e) {} cb(txt, total); }
     tm = setTimeout(function () { end(x.readyState >= 3 ? x.responseText : null, 0); }, 15000);
     try {
@@ -189,6 +197,9 @@
     } catch (e) { end(null, 0); }
   }
   function B(s, i) { return s.charCodeAt(i) & 255; }
+  /* los bytes llegan como letras "x-user-defined" (0xF7xx): se pasan a bytes reales antes de leer texto UTF-8 */
+  function bytes(s) { var o = ''; for (var i = 0; i < s.length; i++) { o += String.fromCharCode(s.charCodeAt(i) & 255); } return o; }
+  function utf8(s) { s = bytes(s); try { return decodeURIComponent(escape(s)); } catch (e) { return s; } }
   function u32(s, i) { return ((B(s, i) << 24) >>> 0) + (B(s, i + 1) << 16) + (B(s, i + 2) << 8) + B(s, i + 3); }
   /* --- Matroska / MKV --- */
   function ebmlVint(s, i, isId) {
@@ -209,7 +220,7 @@
       if (sz.unknown) { i = start; } else { i = start + size; }
     }
   }
-  function ebmlStr(s, a, n) { return s.substr(a, n).replace(/\0+$/, ''); }
+  function ebmlStr(s, a, n) { return bytes(s.substr(a, n)).replace(/\0+$/, ''); }
   function ebmlUint(s, a, n) { var v = 0; for (var k = 0; k < n; k++) { v = v * 256 + B(s, a + k); } return v; }
   function mkvTracks(s, a, n) {
     var out = [];
@@ -221,10 +232,10 @@
         else if (id2 === 0x86) { t.codec = ebmlStr(s, s2, z2); }
         else if (id2 === 0x22B59C) { t.lang = t.lang || ebmlStr(s, s2, z2); }
         else if (id2 === 0x22B59D) { t.lang = ebmlStr(s, s2, z2); }
-        else if (id2 === 0x536E) { try { t.name = decodeURIComponent(escape(ebmlStr(s, s2, z2))); } catch (e) { t.name = ebmlStr(s, s2, z2); } }
+        else if (id2 === 0x536E) { t.name = utf8(s.substr(s2, z2)).replace(/\0+$/, ''); }
         else if (id2 === 0x55AA) { t.forced = ebmlUint(s, s2, z2) === 1; }
       });
-      if (t.type === 17) { out.push({ lang: t.lang || 'eng', name: t.name, forced: t.forced, codec: t.codec }); }
+      if (t.type === 17) { out.push({ lang: t.lang || 'eng', name: t.name, forced: t.forced, codec: t.codec, fmt: 'mkv' }); }
     });
     return out;
   }
@@ -262,30 +273,65 @@
   function mp4Boxes(s, a, end, fn) {
     var i = a;
     while (i + 8 <= end && i + 8 <= s.length) {
-      var sz = u32(s, i), ty = s.substr(i + 4, 4), hd = 8;
+      var sz = u32(s, i), ty = bytes(s.substr(i + 4, 4)), hd = 8;
       if (sz === 1) { sz = u32(s, i + 8) * 4294967296 + u32(s, i + 12); hd = 16; } else if (sz === 0) { sz = end - i; }
       if (sz < hd) { return; }
       if (fn(ty, i + hd, sz - hd, i, sz) === false) { return; }
       i += sz;
     }
   }
-  function mp4Tracks(s, a, n) {
+  /* además del idioma, de cada pista de subtítulos se guarda dónde está y cuándo va cada línea
+     (tablas stts, stsc, stsz, stco del MP4): así la app puede bajar solo esos textos */
+  function mp4Tracks(s, a, n, withTables) {
     var out = [];
     mp4Boxes(s, a, a + n, function (ty, st, sz) {
       if (ty !== 'trak') { return; }
-      var h = '', lang = '';
+      var h = '', lang = '', ts = 1000, codec = '', T = {};
       mp4Boxes(s, st, st + sz, function (t2, s2, z2) {
         if (t2 !== 'mdia') { return; }
-        mp4Boxes(s, s2, s2 + z2, function (t3, s3) {
-          if (t3 === 'hdlr') { h = s.substr(s3 + 8, 4); }
+        mp4Boxes(s, s2, s2 + z2, function (t3, s3, z3) {
+          if (t3 === 'hdlr') { h = bytes(s.substr(s3 + 8, 4)); }
           if (t3 === 'mdhd') {
             var v = B(s, s3), off = s3 + (v === 1 ? 32 : 20), L = (B(s, off) << 8) | B(s, off + 1);
+            ts = u32(s, s3 + (v === 1 ? 20 : 12)) || 1000;
             lang = String.fromCharCode(((L >> 10) & 31) + 96, ((L >> 5) & 31) + 96, (L & 31) + 96);
+          }
+          if (t3 === 'minf') {
+            mp4Boxes(s, s3, s3 + z3, function (t4, s4, z4) {
+              if (t4 !== 'stbl') { return; }
+              mp4Boxes(s, s4, s4 + z4, function (t5, s5) { T[t5] = s5; if (t5 === 'stsd') { codec = bytes(s.substr(s5 + 12, 4)); } });
+            });
           }
         });
       });
-      if (h === 'sbtl' || h === 'subt' || h === 'text') { out.push({ lang: lang && lang !== 'und' ? lang : 'eng', name: '', forced: false }); }
+      if (h !== 'sbtl' && h !== 'subt' && h !== 'text') { return; }
+      var tr = { lang: lang && lang !== 'und' ? lang : 'eng', name: '', forced: false, codec: codec, fmt: 'mp4' };
+      if (withTables) { try { tr.samples = mp4Samples(s, T, ts); } catch (e) { tr.samples = null; } }
+      out.push(tr);
     });
+    return out;
+  }
+  function mp4Samples(s, T, ts) {
+    if (T.stsz == null || T.stsc == null || (T.stco == null && T.co64 == null) || T.stts == null) { return null; }
+    var i, j, n = u32(s, T.stsz + 8), fixed = u32(s, T.stsz + 4), sizes = [], offs = [], times = [], durs = [];
+    for (i = 0; i < n; i++) { sizes.push(fixed || u32(s, T.stsz + 12 + i * 4)); }
+    var chunks = [], cn;
+    if (T.stco != null) { cn = u32(s, T.stco + 4); for (i = 0; i < cn; i++) { chunks.push(u32(s, T.stco + 8 + i * 4)); } }
+    else { cn = u32(s, T.co64 + 4); for (i = 0; i < cn; i++) { chunks.push(u32(s, T.co64 + 8 + i * 8) * 4294967296 + u32(s, T.co64 + 12 + i * 8)); } }
+    var sc = u32(s, T.stsc + 4), runs = [];
+    for (i = 0; i < sc; i++) { runs.push([u32(s, T.stsc + 8 + i * 12), u32(s, T.stsc + 12 + i * 12)]); }
+    var k = 0;
+    for (i = 0; i < runs.length && k < n; i++) {
+      var last = i + 1 < runs.length ? runs[i + 1][0] - 1 : chunks.length;
+      for (var c = runs[i][0]; c <= last && k < n; c++) {
+        var o = chunks[c - 1];
+        for (j = 0; j < runs[i][1] && k < n; j++) { offs.push(o); o += sizes[k]; k++; }
+      }
+    }
+    var en = u32(s, T.stts + 4), t = 0;
+    for (i = 0; i < en; i++) { var cnt = u32(s, T.stts + 8 + i * 8), d = u32(s, T.stts + 12 + i * 8); for (j = 0; j < cnt; j++) { times.push(t / ts); durs.push(d / ts); t += d; } }
+    var out = [];
+    for (i = 0; i < n && i < offs.length && i < times.length; i++) { if (sizes[i] > 2) { out.push({ o: offs[i], s: sizes[i], t: times[i], d: durs[i] }); } }
     return out;
   }
   function mp4Probe(url, s, total, cb) {
@@ -294,14 +340,14 @@
       if (ty === 'moov') { moov = [st, sz]; return false; }
       next = at + full;
     });
-    if (moov && moov[0] + moov[1] <= s.length) { cb(mp4Tracks(s, moov[0], moov[1])); return; }
-    if (moov) { rangeGet(url, moov[0] - 8, Math.min(moov[1] + 8, 16777216), function (t) { cb(t ? mp4Tracks(t, 8, t.length - 8) : null); }); return; }
+    if (moov && moov[0] + moov[1] <= s.length) { cb(mp4Tracks(s, moov[0], moov[1], true)); return; }
+    if (moov) { rangeGet(url, moov[0] - 8, Math.min(moov[1] + 8, 16777216), function (t) { cb(t ? mp4Tracks(t, 8, t.length - 8, true) : null); }); return; }
     if (next > 0 && (!total || next < total)) {
       /* el índice (moov) va al final: se pide solo esa parte */
       rangeGet(url, next, 16, function (h) {
         if (!h || h.length < 8 || h.substr(4, 4) !== 'moov') { cb(null); return; }
         var sz = u32(h, 0);
-        rangeGet(url, next, Math.min(sz, 16777216), function (t) { cb(t ? mp4Tracks(t, 8, t.length - 8) : null); });
+        rangeGet(url, next, Math.min(sz, 16777216), function (t) { cb(t ? mp4Tracks(t, 8, t.length - 8, true) : null); });
       });
       return;
     }
@@ -314,9 +360,14 @@
     if (SPROBE[k] !== undefined) { cb(SPROBE[k]); return; }
     var saved = store.get(k, undefined);
     if (saved !== undefined) { SPROBE[k] = saved; cb(saved); return; }
-    var url = vodUrl(it);
+    var url = vodUrl(it), gen = PGEN;
     rangeGet(url, 0, 1048576, function (s, total) {
-      function fin(r) { SPROBE[k] = r; if (r) { store.set(k, r); } cb(r); }
+      function fin(r) {
+        if (gen !== PGEN) { cb(null); return; }   /* cancelado: no se guarda nada */
+        var slim = null, i;
+        if (r) { slim = []; for (i = 0; i < r.length; i++) { slim.push({ lang: r[i].lang, name: r[i].name, forced: r[i].forced, codec: r[i].codec || '', fmt: r[i].fmt || '' }); if (r[i].samples) { SPTAB[k + '#' + i] = r[i].samples; } } }
+        SPROBE[k] = slim; if (slim) { store.set(k, slim); } cb(slim);
+      }
       if (!s || s.length < 16) { fin(null); return; }
       if (u32(s, 0) === 0x1A45DFA3) { mkvProbe(url, s, fin); return; }
       if (s.substr(4, 4) === 'ftyp' || s.substr(4, 4) === 'moov') { mp4Probe(url, s, total, fin); return; }
@@ -329,5 +380,25 @@
     if (!it || (it.k !== 'movie' && it.k !== 'ep') || SPROBE[k] !== undefined || store.get(k, undefined) !== undefined) { fn(); return; }
     var go = function () { if (!done) { done = true; fn(); } };
     setTimeout(go, 3000); subsProbe(it, go);
+  }
+  /* posiciones de las líneas de una pista MP4 (si se borraron de la memoria, se vuelven a leer) */
+  var SPTAB = {};
+  function subsTable(it, idx, cb) {
+    var k = 'v4_sp_' + SRC + '_' + hKey(it);
+    if (SPTAB[k + '#' + idx]) { cb(SPTAB[k + '#' + idx]); return; }
+    delete SPROBE[k]; store.del(k);
+    subsProbe(it, function () { cb(SPTAB[k + '#' + idx] || null); });
+  }
+  /* baja el texto de una línea de subtítulo MP4 (tx3g o WebVTT en MP4) */
+  function subsSample(it, smp, cb) {
+    rangeGet(vodUrl(it), smp.o, smp.s, function (t) {
+      if (!t || t.length < 2) { cb(null); return; }
+      var txt = '';
+      if (t.substr(4, 4) === 'vttc' || t.substr(4, 4) === 'vtte') {
+        mp4Boxes(t, 0, t.length, function (ty, st, sz) { if (ty === 'vttc') { mp4Boxes(t, st, st + sz, function (t2, s2, z2) { if (t2 === 'payl') { txt = t.substr(s2, z2); } }); } });
+      } else { var L = (B(t, 0) << 8) | B(t, 1); txt = t.substr(2, L); }
+      txt = utf8(txt);
+      cb(txt.replace(/<[^>]+>/g, '').replace(/\{[^}]*\}/g, '').replace(/^\s+|\s+$/g, ''));
+    });
   }
   function subsKnown(it) { var k = 'v4_sp_' + SRC + '_' + hKey(it); return SPROBE[k] !== undefined ? SPROBE[k] : store.get(k, null); }

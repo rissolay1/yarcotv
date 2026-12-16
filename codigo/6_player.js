@@ -38,7 +38,7 @@
   function destruirReproductor() {
     if (PL && PL.tb) { try { PL.tb.cancel(); } catch (e) {} PL.tb = null; }
     if (PL && PL.hls) { try { PL.hls.destroy(); } catch (e0) {} PL.hls = null; }
-    SUBS.cues = []; SUBS.i = 0; SUBS.on = -1; subShow('');
+    SUBS.cues = []; SUBS.i = 0; SUBS.on = -1; SUBS.emb = null; subShow('');
     if (!V) { return; }
     var v = V; V = null;
     try { v.pause(); } catch (e1) {}
@@ -154,6 +154,7 @@
     PL.started = true; PL.lastC = V.currentTime; PL.lastAt = now(); PL.okAt = now();
     spin(false); hudPaint(); hudLater();
     if (PL.subX && PL.subX.how === 'ext') { subUse(PL.subX.k); }
+    if (PL.subX && PL.subX.how === 'emb') { subEmb(PL.subX, true); }
     if (PL.live && PL.fmts) { store.set('v4_liveauto_' + SRC, PL.fmts[PL.ui]); }
     /* recién ahora se pregunta a la TV por idiomas y subtítulos */
     var seq = PL.seq;
@@ -387,7 +388,44 @@
       }(list[i], i));
     }
   }
+  /* subtítulos de un MP4: la app baja, de a uno, los textos de los próximos 90 s y los dibuja */
+  function subEmb(x, quiet) {
+    var it = PL.it, seq = PL.seq, E = { cues: [], got: {}, tab: null, fails: 0 };
+    SUBS.emb = E; SUBS.on = 9999; SUBS.i = 0; SUBS.cues = E.cues; subShow('');
+    if (!quiet) { toast('Subtítulos: ' + x.n + ' (cargando…)'); }
+    subsTable(it, x.k, function (tab) {
+      if (SUBS.emb !== E || !PL || PL.seq !== seq) { return; }
+      if (!tab || !tab.length) { toast('No se pudieron leer los subtítulos de este archivo.'); return; }
+      E.tab = tab; pump();
+    });
+    function pump() {
+      if (SUBS.emb !== E || !PL || !V) { return; }
+      var c = V.currentTime || 0, best = -1, j;
+      for (j = 0; j < E.tab.length; j++) {
+        var m = E.tab[j];
+        if (E.got[j] || m.t + m.d < c - 2) { continue; }
+        if (m.t > c + 90) { break; }
+        best = j; break;
+      }
+      if (best < 0) { E.wait = setTimeout(pump, 2000); return; }
+      E.got[best] = true;
+      subsSample(it, E.tab[best], function (txt) {
+        if (SUBS.emb !== E) { return; }
+        if (txt == null) { E.got[best] = false; if (++E.fails >= 3) { toast('El proveedor no deja leer los subtítulos mientras se reproduce.'); SUBS.emb = null; return; } }
+        else {
+          E.fails = 0;
+          if (txt) {
+            var cue = { start: E.tab[best].t, end: E.tab[best].t + E.tab[best].d, text: txt }, q = E.cues.length;
+            while (q > 0 && E.cues[q - 1].start > cue.start) { q--; }
+            E.cues.splice(q, 0, cue);
+          }
+        }
+        setTimeout(pump, 60);
+      });
+    }
+  }
   function subUse(k) {
+    SUBS.emb = null;
     SUBS.on = k; SUBS.i = 0;
     SUBS.cues = k >= 0 && SUBS.list[k] ? SUBS.list[k].cues || [] : [];
     if (k >= 0 && SUBS.list[k] && !SUBS.list[k].cues) { var w = setInterval(function () { if (SUBS.on !== k) { clearInterval(w); return; } if (SUBS.list[k].cues) { SUBS.cues = SUBS.list[k].cues; clearInterval(w); } }, 500); }
@@ -421,16 +459,24 @@
     /* subtítulos: los que conoce el navegador; si no, los que informa la TV; si la TV no dice
        nada, los que se leyeron del archivo en la ficha (Español, Inglés…); y si tampoco se
        pudieron leer, opciones numeradas que igual se le piden a la TV */
-    var sList = [], probe = subsKnown(PL.it);
+    /* subtítulos SIN servicios privados de la TV (webOS los bloquea a las apps de terceros):
+       1) los que da el navegador (video.textTracks, 'showing' / 'hidden');
+       2) si no hay, los del archivo MP4, que la app baja y dibuja ella misma encima del video;
+       3) los externos (.srt / .vtt). Los internos de un MKV no se pueden leer sin bajar la película. */
+    var sList = [], probe = subsKnown(PL.it), mkvOnly = false;
     for (i = 0; i < H.subs.length; i++) { sList.push({ n: H.subs[i].n, how: 'html', k: H.subs[i].i }); }
-    if (!sList.length && T.subs.length) {
-      for (i = 0; i < T.subs.length; i++) { var nm = T.subs[i]; if (/^Subtítulo \d/.test(nm) && probe && probe[i]) { nm = subLabel(probe[i], i); } sList.push({ n: nm, how: 'tv', k: i }); }
+    if (!sList.length && probe && probe.length) {
+      for (i = 0; i < probe.length; i++) {
+        var p = probe[i], isMp4 = p.fmt === 'mp4' || (!p.fmt && /^(mp4|m4v|mov)$/i.test(PL.it.ext || ''));
+        if (isMp4 && (!p.codec || /^(tx3g|wvtt|text|stpp)$/.test(p.codec)) && p.codec !== 'stpp') { sList.push({ n: subLabel(p, i), how: 'emb', k: i }); }
+        else { mkvOnly = true; }
+      }
     }
-    if (!sList.length && probe && probe.length) { for (i = 0; i < probe.length; i++) { sList.push({ n: subLabel(probe[i], i), how: 'tv', k: i }); } }
-    if (!sList.length && typeof PalmServiceBridge !== 'undefined' && PL.mid && !PL.live) { for (i = 0; i < 3; i++) { sList.push({ n: 'Subtítulo ' + (i + 1), how: 'tv', k: i }); } }
     for (i = 0; i < SUBS.list.length; i++) { sList.push({ n: SUBS.list[i].n, how: 'ext', k: i }); }
     for (i = 0; i < sList.length; i++) { (function (x, i) { o.push({ t: x.n, sel: PL.sSel === i, ok: function () { setSub(i, x); } }); }(sList[i], i)); }
-    pop('Audio y subtítulos', guess ? 'La TV no dio los nombres de los idiomas: prueba los números.' : (PL.started ? '' : 'Espera a que empiece el video.'), o);
+    var note = guess ? 'La TV no dio los nombres de los idiomas: prueba los números.' : (PL.started ? '' : 'Espera a que empiece el video.');
+    if (mkvOnly && !sList.length) { note = (note ? note + ' ' : '') + 'Los subtítulos de este archivo vienen dentro de un MKV y esta TV no deja mostrarlos.'; }
+    pop('Audio y subtítulos', note, o);
   }
   /* nombre de un subtítulo leído del archivo: idioma + forzados / latino si el archivo lo indica */
   function subLabel(p, i) {
@@ -458,27 +504,10 @@
     var t = V && V.textTracks, j;
     try { for (j = 0; t && j < t.length; j++) { if (t[j].mode === 'showing') { t[j].mode = 'hidden'; } } } catch (e) {}
     if (SUBS.on >= 0) { subUse(-1); }
-    if (PL.mid && typeof PalmServiceBridge !== 'undefined' && (i == null || x.how !== 'tv')) { luna('luna://com.webos.media/setSubtitleEnable', { enable: false, mediaId: PL.mid }); }
     if (i == null) { toast('Subtítulos desactivados'); return; }
     if (x.how === 'html') { try { t[x.k].mode = 'showing'; } catch (e2) {} }
     else if (x.how === 'ext') { subUse(x.k); }
-    else if (PL.mid) {
-      /* primero se elige la pista y después se encienden; luego un pequeño movimiento para que la TV
-         los dibuje (igual que con el audio). Se muestra lo que respondió la TV para saber qué pasa. */
-      var mid = PL.mid, said = [];
-      /* si la TV no contesta en 1,5 s se sigue igual */
-      var ask = function (uri, prm, cb) { var ok = false, tm = setTimeout(function () { if (!ok) { ok = true; cb(null); } }, 1500); luna(uri, prm, function (r) { if (!ok) { ok = true; clearTimeout(tm); cb(r); } }); };
-      ask('luna://com.webos.media/selectTrack', { type: 'text', index: x.k, mediaId: mid }, function (r1) {
-        said.push(r1);
-        ask('luna://com.webos.media/setSubtitleEnable', { enable: true, mediaId: mid }, function (r2) {
-          said.push(r2);
-          var c = V ? V.currentTime : 0; setTimeout(function () { try { if (V && PL && PL.mid === mid) { V.currentTime = Math.max(0, c - 0.5); } } catch (e3) {} }, 300);
-          var bad = null; for (var q = 0; q < said.length; q++) { if (said[q] && said[q].returnValue === false) { bad = said[q]; } }
-          toast(bad ? 'La TV no activó «' + x.n + '»: ' + (bad.errorText || bad.errorCode || 'sin respuesta') : 'Subtítulos: ' + x.n, bad ? 8000 : 3500);
-        });
-      });
-      return;
-    }
+    else if (x.how === 'emb') { subEmb(x); return; }
     toast('Subtítulos: ' + x.n);
   }
   /* otro enlace (por ejemplo, el mismo título en otro idioma): se guarda el minuto y se retoma al cargar */

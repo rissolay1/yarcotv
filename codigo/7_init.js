@@ -181,14 +181,17 @@
   function onKey(e) {
     var k = e.keyCode, a = document.activeElement;
     if (a && a.tagName === 'INPUT') { return; }
-    if (PTR && k >= 37 && k <= 40) { ptr(false); }
+    if (k >= 37 && k <= 40) { MOVED = false; if (PTR) { ptr(false); } }
     if ([KEY.L, KEY.U, KEY.R, KEY.D, KEY.OK, KEY.BACK, KEY.BS, KEY.ESC, KEY.CHU, KEY.CHD].indexOf(k) >= 0) { e.preventDefault(); }
     try {
       if (POP) { popKey(k); return; }
       if (SCR && SCR.key) { SCR.key(k); }
     } catch (err) { if (window.console) { console.log('tecla', err && err.message); } }
   }
-  function onOver(e) { var t = findUp(e.target, '_pf'); if (t) { if (!PTR) { ptr(true); } if (POP && !inside(t, $('pop'))) { return; } t._pf(); } }
+  /* el puntero solo cuenta si de verdad se movió: una tarjeta que aparece debajo del puntero quieto no se roba el foco */
+  var MOVED = false;
+  function onMove() { MOVED = true; }
+  function onOver(e) { if (!MOVED) { return; } var t = findUp(e.target, '_pf'); if (t) { if (!PTR) { ptr(true); } if (POP && !inside(t, $('pop'))) { return; } t._pf(); } }
   function inside(e, box) { while (e) { if (e === box) { return true; } e = e.parentNode; } return false; }
   function onClick(e) { var t = findUp(e.target, '_po'); if (t) { if (POP && !inside(t, $('pop'))) { return; } if (t.tagName === 'INPUT') { t._pf && t._pf(); try { t.focus(); } catch (x) {} return; } t._po(); } }
   function onWheel(e) {
@@ -216,6 +219,7 @@
     mainBuild();
     document.addEventListener('keydown', onKey, false);
     document.addEventListener('mouseover', onOver, false);
+    document.addEventListener('mousemove', onMove, false);
     document.addEventListener('click', onClick, false);
     document.addEventListener('mousewheel', onWheel, { passive: false });
     document.addEventListener('webOSRelaunch', function () { if (SCR === PLS) { return; } }, false);

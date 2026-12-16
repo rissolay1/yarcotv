@@ -10,7 +10,7 @@
     enter: function () {
       var it = DET.it;
       $('detTitle').innerHTML = esc(it.name); $('detMeta').innerHTML = ''; $('detPlot').innerHTML = 'Cargando…'; $('detCast').innerHTML = '';
-      bg($('detPo'), it.img); bg($('detBg'), it.img); $('detBg').style.opacity = '0.35';
+      bg($('detPo'), small(it.img, 'w342')); bg($('detBg'), small(it.img, 'w342')); $('detBg').style.opacity = '0.35';
       $('detSeas').innerHTML = ''; $('detEps').innerHTML = ''; DET.seasonEls = []; DET.epEls = [];
       DET.more = []; DET.moreEls = []; DET.mf = 0; $('detMoreI').innerHTML = ''; cls($('detMore'), 'hide', true);
       if (it.k === 'movie') { detMore(it); }
@@ -28,8 +28,8 @@
         $('detMeta').innerHTML = meta;
         $('detPlot').innerHTML = esc(inf.plot || 'Sin descripción.');
         $('detCast').innerHTML = (inf.cast ? 'Reparto: ' + esc(inf.cast) : '') + (inf.director ? '<br>Dirección: ' + esc(inf.director) : '');
-        if (inf.back) { bg($('detBg'), inf.back); $('detBg').style.opacity = '1'; }
-        if (inf.poster) { bg($('detPo'), inf.poster); }
+        if (inf.back) { bg($('detBg'), small(inf.back, 'w780')); $('detBg').style.opacity = '1'; }
+        if (inf.poster) { bg($('detPo'), small(inf.poster, 'w342')); }
         if (inf.ext && mine.k === 'movie') { mine.ext = inf.ext; subsProbe(mine, function () {}); }
         if (mine.k === 'series') {
           var last = seriesLast(mine);
@@ -74,7 +74,7 @@
   };
   /* al quedarse en un capítulo, se leen sus subtítulos (sin ningún video abierto) */
   var DPT = 0;
-  function detProbeLater() { clearTimeout(DPT); var ep = DET.eps && DET.eps[DET.ef]; DPT = setTimeout(function () { if (SCR === DETS && ep) { subsProbe(ep, function () {}); } }, 1200); }
+  function detProbeLater() { clearTimeout(DPT); subsAbort(); var ep = DET.eps && DET.eps[DET.ef]; DPT = setTimeout(function () { if (SCR === DETS && ep) { subsProbe(ep, function () {}); } }, 350); }
   function seriesLast(s) { var h = hist(); for (var i = 0; i < h.length; i++) { if (h[i].it.k === 'ep' && h[i].it.sid === s.id) { return h[i]; } } return null; }
   /* siguiente capítulo después de uno terminado */
   function nextEp(ep) {
@@ -128,7 +128,7 @@
       (function (i) {
         var ep = DET.eps[i], e = el('div', 'ep');
         var im = el('div', 'epI', '<div class="epN">' + ep.num + '</div>');
-        if (ep.img || DET.it.img) { bg(im, ep.img || inf.back || DET.it.img); }
+        if (ep.img || DET.it.img) { bg(im, small(ep.img || inf.back || DET.it.img, 'w300')); }
         e.appendChild(im); e.appendChild(el('div', 'epT ell', esc(ep.name))); e.appendChild(el('div', 'epD', esc(ep.plot || (ep.dur ? String(ep.dur).replace(/^00:/, '') : ''))));
         cardProg(e, histPos(ep));
         pointable(e, function () { DET.zone = 'eps'; DET.ef = i; detPaint(true); }, function () { withSubs(ep, function () { playVod(ep, DET.it, true); }); });

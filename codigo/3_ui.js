@@ -67,34 +67,64 @@
     var c = el('div', 'cd' + (wide ? ' wide' : ''));
     var im = el('div', 'cdI'); c.appendChild(im);
     c.appendChild(el('div', 'cdN', esc(it.k === 'ep' ? (it.sname || '') + ' T' + it.season + ':E' + it.num : it.name)));
-    c._img = (it.k === 'ep' ? (it.simg || it.img) : it.img) || '';
+    c._img = small((it.k === 'ep' ? (it.simg || it.img) : it.img) || '');
     c._im = im;
     return c;
   }
+  /* ---------- tarjetas recicladas: un número fijo de elementos a los que solo se les cambian los datos ---------- */
+  function slotNew(wide) {
+    var c = el('div', 'cd' + (wide ? ' wide' : '')), im = el('div', 'cdI'), nm = el('div', 'cdN'), pr = el('div', 'cdP');
+    pr.innerHTML = '<i></i>'; pr.style.display = 'none';
+    c.appendChild(im); c.appendChild(nm); c.appendChild(pr);
+    c._im = im; c._nm = nm; c._pr = pr; c._idx = -1; c._url = null; c._name = null;
+    return c;
+  }
+  function slotFill(c, it, prog) {
+    var url = small((it.k === 'ep' ? (it.simg || it.img) : it.img) || ''), name = it.k === 'ep' ? (it.sname || '') + ' T' + it.season + ':E' + it.num : it.name;
+    if (c._url !== url) { c._url = url; bg(c._im, url); cls(c, 'img', !!url); }
+    if (c._name !== name) { c._name = name; c._nm.innerHTML = esc(name); }
+    if (prog && prog.dur > 0 && prog.pos > 0) { c._pr.style.display = 'block'; c._pr.firstChild.style.width = Math.min(100, Math.round(prog.pos * 100 / prog.dur)) + '%'; }
+    else if (c._pr.style.display !== 'none') { c._pr.style.display = 'none'; }
+  }
+  /* muestra los índices [from, to) reusando los elementos que ya existen */
+  function Pool(parent, wide, bind) { this.p = parent; this.slots = []; this.wide = wide; this.bind = bind; this.map = {}; }
+  Pool.prototype.show = function (from, to, place, fill) {
+    var used = {}, free = [], i, s;
+    for (i = 0; i < this.slots.length; i++) { s = this.slots[i]; if (s._idx >= from && s._idx < to && !used[s._idx]) { used[s._idx] = s; } else { free.push(s); } }
+    for (i = from; i < to; i++) {
+      if (used[i]) { continue; }
+      s = free.pop();
+      if (!s) { s = slotNew(this.wide); this.bind(s); this.p.appendChild(s); this.slots.push(s); }
+      s._idx = i; place(s, i); fill(s, i); if (s.style.display === 'none') { s.style.display = ''; } used[i] = s;
+    }
+    for (i = 0; i < free.length; i++) { free[i]._idx = -1; free[i].style.display = 'none'; cls(free[i], 'f', false); }
+    this.map = used; return used;
+  };
+  Pool.prototype.clear = function () { for (var i = 0; i < this.slots.length; i++) { this.slots[i]._idx = -1; this.slots[i].style.display = 'none'; } this.map = {}; };
   function cardImg(c) { if (c && !c._set) { c._set = true; if (c._img) { bg(c._im, c._img); cls(c, 'img', true); } } }
   function cardProg(c, h) { if (h && h.dur > 0 && h.pos > 0) { var p = el('div', 'cdP'); p.innerHTML = '<i style="width:' + Math.min(100, Math.round(h.pos * 100 / h.dur)) + '%"></i>'; c.appendChild(p); } }
 
   /* ---------- cuadrícula con solo las filas visibles en pantalla (rápida con miles de títulos) ---------- */
   function Grid(box, onOk, onFocus) {
+    var self = this;
     this.box = box; this.inner = el('div', 'gridI'); box.appendChild(this.inner);
     this.list = []; this.f = 0; this.cols = 7; this.onOk = onOk; this.onFocus = onFocus; this.cards = {}; this.active = false;
+    this.pool = new Pool(this.inner, false, function (c) {
+      pointable(c, function () { self.f = c._idx; self.active = true; self.focusPaint(); if (self.onPtr) { self.onPtr(); } }, function () { self.onOk(self.list[c._idx], c._idx); });
+    });
   }
   Grid.prototype.metrics = function () { var r = rem(); this.cw = 10.2 * r; this.rh = 16 * r; this.cols = Math.max(1, Math.floor((this.box.offsetWidth || 72 * r) / this.cw)); };
-  Grid.prototype.set = function (list) { this.list = list || []; this.f = 0; this.metrics(); this.inner.innerHTML = ''; this.cards = {}; this.top = -1; this.paint(); };
+  Grid.prototype.set = function (list) { this.list = list || []; this.f = 0; this.metrics(); this.pool.clear(); this.cards = {}; this.top = -1; this.paint(); };
+  Grid.prototype.redraw = function () { this.pool.clear(); this.top = -1; this.paint(); };
   Grid.prototype.paint = function () {
     var r = Math.floor(this.f / this.cols), first = Math.max(0, r - 1), from = Math.max(0, first - 1) * this.cols,
-      to = Math.min(this.list.length, (first + 4) * this.cols), k, i, c, self = this;
+      to = Math.min(this.list.length, (first + 4) * this.cols), self = this, rr = rem();
     if (this.top !== first) {
       this.top = first; tf(this.inner, 0, -first * this.rh);
-      for (k in this.cards) { if (this.cards.hasOwnProperty(k) && (+k < from || +k >= to)) { this.inner.removeChild(this.cards[k]); delete this.cards[k]; } }
-      for (i = from; i < to; i++) {
-        if (this.cards[i]) { continue; }
-        c = cardFor(this.list[i]);
-        c.style.left = ((i % this.cols) * this.cw) + 'px'; c.style.top = (Math.floor(i / this.cols) * this.rh + 0.8 * rem()) + 'px';
-        (function (i) { pointable(c, function () { self.f = i; self.active = true; self.focusPaint(); if (self.onPtr) { self.onPtr(); } }, function () { self.onOk(self.list[i], i); }); }(i));
-        if (this.list[i].k !== 'live' && this.list[i].k !== 'series') { cardProg(c, histPos(this.list[i])); }
-        this.inner.appendChild(c); this.cards[i] = c; cardImg(c);
-      }
+      this.cards = this.pool.show(from, to, function (c, i) {
+        var x = (i % self.cols) * self.cw, y = Math.floor(i / self.cols) * self.rh + 0.8 * rr;
+        c.style.left = x + 'px'; c.style.top = y + 'px';
+      }, function (c, i) { var it = self.list[i]; slotFill(c, it, it.k !== 'live' && it.k !== 'series' ? histPos(it) : null); });
     }
     this.focusPaint();
   };
@@ -120,18 +150,26 @@
     this.box = box; this.inner = el('div', box.className === 'cats' ? 'catsI' : 'chsI'); box.appendChild(this.inner);
     this.rowRem = rowRem; this.make = make; this.onOk = onOk; this.onFocus = onFocus; this.list = []; this.f = 0; this.sel = -1; this.active = false; this.rows = {};
   }
-  VList.prototype.set = function (list, f) { this.list = list || []; this.f = Math.max(0, Math.min(f || 0, this.list.length - 1)); this.inner.innerHTML = ''; this.rows = {}; this.first = -1; this.paint(); };
+  VList.prototype.set = function (list, f) { this.list = list || []; this.f = Math.max(0, Math.min(f || 0, this.list.length - 1)); for (var k in this.rows) { if (this.rows.hasOwnProperty(k)) { this.rows[k].style.display = 'none'; (this.free || (this.free = [])).push(this.rows[k]); } } this.rows = {}; this.first = -1; this.paint(); };
   VList.prototype.paint = function () {
     var rh = this.rowRem * rem(), vis = Math.max(3, Math.floor((this.box.offsetHeight || 40 * rem()) / rh)), first = Math.max(0, Math.min(this.f - Math.floor(vis / 2), this.list.length - vis)),
       from = Math.max(0, first - 2), to = Math.min(this.list.length, first + vis + 2), k, i, r, self = this;
     if (first !== this.first) {
       this.first = first; tf(this.inner, 0, -first * rh);
-      for (k in this.rows) { if (this.rows.hasOwnProperty(k) && (+k < from || +k >= to)) { this.inner.removeChild(this.rows[k]); delete this.rows[k]; } }
+      /* filas recicladas: las que salen de pantalla se reusan para las que entran (solo cambia su contenido) */
+      var free = this.free || (this.free = []);
+      for (k in this.rows) { if (this.rows.hasOwnProperty(k) && (+k < from || +k >= to)) { this.rows[k].style.display = 'none'; free.push(this.rows[k]); delete this.rows[k]; } }
       for (i = from; i < to; i++) {
         if (this.rows[i]) { continue; }
-        r = this.make(this.list[i], i); r.style.position = 'absolute'; r.style.left = '0'; r.style.right = '0'; r.style.top = (i * rh) + 'px';
-        (function (i) { pointable(r, function () { self.f = i; self.active = true; self.focusPaint(); if (self.onPtr) { self.onPtr(); } }, function () { self.onOk(self.list[i], i); }); }(i));
-        this.inner.appendChild(r); this.rows[i] = r;
+        var src = this.make(this.list[i], i);
+        r = free.pop();
+        if (!r) {
+          r = el('div', ''); r.style.position = 'absolute'; r.style.left = '0'; r.style.right = '0';
+          (function (r) { pointable(r, function () { self.f = r._i; self.active = true; self.focusPaint(); if (self.onPtr) { self.onPtr(); } }, function () { self.onOk(self.list[r._i], r._i); }); }(r));
+          this.inner.appendChild(r);
+        }
+        r._i = i; r.className = src.className; r.innerHTML = src.innerHTML; r.style.top = (i * rh) + 'px'; r.style.display = '';
+        this.rows[i] = r;
       }
     }
     this.focusPaint();

@@ -137,8 +137,8 @@
     var b1 = pointable(el('div', 'btn pri', '<span class="ic">▶</span>Reproducir'), function () { HOME.r = -1; HOME.hb = 0; HOME.active = true; homePaint(); }, function () { playFromCard(it); });
     var b2 = pointable(el('div', 'btn', '<span class="ic">ⓘ</span>Más información'), function () { HOME.r = -1; HOME.hb = 1; HOME.active = true; homePaint(); }, function () { openItem(it); });
     hb.appendChild(b1); hb.appendChild(b2); HOME.heroBtns = [b1, b2];
-    bg($('hero'), it.img);
-    var done = function (inf) { if (HOME.heroIt !== it) { return; } if (inf.back) { bg($('hero'), inf.back); } $('heroPlot').innerHTML = esc(inf.plot || ''); if (inf.year) { $('heroMeta').innerHTML = esc(inf.year) + (it.rating ? '   ★ ' + esc(it.rating) : ''); } };
+    bg($('hero'), small(it.img, 'w780'));
+    var done = function (inf) { if (HOME.heroIt !== it) { return; } if (inf.back) { bg($('hero'), small(inf.back, 'w780')); } $('heroPlot').innerHTML = esc(inf.plot || ''); if (inf.year) { $('heroMeta').innerHTML = esc(inf.year) + (it.rating ? '   ★ ' + esc(it.rating) : ''); } };
     if (it.k === 'series') { seriesInfo(it, done); } else { vodInfo(it, done); }
     homePaint();
   }
@@ -148,15 +148,12 @@
     for (var r = 0; r < HOME.rows.length; r++) {
       var row = HOME.rows[r], e = el('div', 'row'), s = el('div', 'rowS'), inner = el('div', 'rowI');
       e.appendChild(el('div', 'rowT', esc(row.t))); s.appendChild(inner); e.appendChild(s); box.appendChild(e);
-      row.cards = [];
-      for (var c = 0; c < row.items.length; c++) {
-        (function (r, c) {
-          var cd = cardFor(row.items[c]);
-          if (row.cont || row.items[c].k === 'movie') { cardProg(cd, histPos(row.items[c])); }
-          pointable(cd, function () { HOME.r = r; HOME.cols[r] = c; HOME.active = true; homePaint(true); }, function () { openItem(HOME.rows[r].items[c]); });
-          inner.appendChild(cd); row.cards.push(cd);
-        }(r, c));
-      }
+      (function (r) {
+        row.pool = new Pool(inner, false, function (cd) {
+          pointable(cd, function () { HOME.r = r; HOME.cols[r] = cd._idx; HOME.active = true; homePaint(true); }, function () { openItem(HOME.rows[r].items[cd._idx]); });
+        });
+      }(r));
+      row.cards = {}; row.shown = -1;
       row.inner = inner; HOME.rowEls.push(e);
     }
     homePaint();
@@ -174,10 +171,15 @@
       if (HOME.rowEls && HOME.rowEls[r]) { HOME.rowEls[r].style.opacity = r < HOME.r ? '0' : '1'; }
       var first = Math.max(0, Math.min(c - 3, row.items.length - 9));
       if (!fromPtr || r !== HOME.r) { tf(row.inner, -first * 9.3 * rr, 0); }
-      for (i = 0; i < row.cards.length; i++) {
-        if (near && i < first + 12) { cardImg(row.cards[i]); }
-        cls(row.cards[i], 'f', HOME.active && r === HOME.r && i === c);
+      /* solo las filas cercanas tienen tarjetas; cada una usa unas 12 tarjetas fijas que se reciclan */
+      if (near && row.shown !== first) {
+        row.shown = first;
+        (function (row) {
+          row.cards = row.pool.show(Math.max(0, first - 1), Math.min(row.items.length, first + 11), function (cd, i) { cd.style.left = (i * 9.3 * rr) + 'px'; },
+            function (cd, i) { var it = row.items[i]; slotFill(cd, it, row.cont || it.k === 'movie' ? histPos(it) : null); });
+        }(row));
       }
+      for (i in row.cards) { if (row.cards.hasOwnProperty(i)) { cls(row.cards[i], 'f', HOME.active && r === HOME.r && +i === c); } }
     }
   }
   /* tarjeta elegida: película o serie → ficha; capítulo de "Continuar viendo" → sigue viendo; canal → en vivo */
@@ -211,15 +213,19 @@
         V.cats = cl; V.cl.set(cl, 0); V.pick(0, false);
       });
     };
-    V.later = function (i) { clearTimeout(V.loadT); V.loadT = setTimeout(function () { V.pick(i, false); }, 450); };
+    V.later = function (i) { clearTimeout(V.loadT); V.loadT = setTimeout(function () { V.pick(i, false); }, 350); };
     V.pick = function (i, enter) {
       clearTimeout(V.loadT);
       var c = V.cats && V.cats[i]; if (!c) { return; }
       V.cl.sel = i; V.cl.focusPaint();
       if (V.cur === c.id && V.grid.list.length) { if (enter) { V.zone = 'grid'; V.paintZone(); } return; }
-      V.cur = c.id; V.gridH.innerHTML = 'Cargando ' + esc(c.name) + '…'; cls(V.empty, 'hide', true); V.grid.set([]);
-      items(kind, c.id, function (e, list) {
+      if (V.cur === c.id && V.busy === c.id) { V.wantGrid = V.wantGrid || enter; return; }   /* ya se está cargando */
+      if (V.cur !== c.id) { cancelKey(V.req); }
+      V.cur = c.id; V.busy = c.id; V.wantGrid = enter; V.gridH.innerHTML = 'Cargando ' + esc(c.name) + '…'; cls(V.empty, 'hide', true); V.grid.set([]);
+      V.req = items(kind, c.id, function (e, list) {
+        if (V.busy === c.id) { V.busy = null; }
         if (V.cur !== c.id) { return; }
+        enter = enter || V.wantGrid;
         V.gridH.innerHTML = '';
         if (!list.length) { V.empty.innerHTML = e ? 'No se pudo cargar esta categoría (' + esc(e) + ').' : 'Esta categoría está vacía.'; cls(V.empty, 'hide', false); return; }
         V.grid.set(list);
@@ -229,7 +235,7 @@
     };
     V.paintZone = function () { V.cl.active = MAIN.zone === 'view' && V.zone === 'cats'; V.grid.active = MAIN.zone === 'view' && V.zone === 'grid'; V.cl.focusPaint(); V.grid.focusPaint(); };
     V.show = function () { if (V.grid) { V.grid.metrics(); } };
-    V.refresh = function () { if (V.grid && V.grid.list.length) { V.grid.top = -1; V.grid.inner.innerHTML = ''; V.grid.cards = {}; V.grid.paint(); } };
+    V.refresh = function () { if (V.grid && V.grid.list.length) { V.grid.redraw(); } };
     V.blur = function () { if (V.cl) { V.cl.active = false; V.grid.active = false; V.cl.focusPaint(); V.grid.focusPaint(); } };
     V.focusIn = function () { if (!V.cl) { return; } V.paintZone(); };
     V.key = function (k) {
@@ -257,7 +263,7 @@
       var v = $('vLive');
       v.innerHTML = '<div class="cats"></div><div class="chs"></div><div class="liveSide"></div><div class="empty hide"></div>';
       LIVE.side = v.querySelector('.liveSide'); LIVE.empty = v.querySelector('.empty');
-      LIVE.cl = new VList(v.querySelector('.cats'), 2.9, function (c) { return el('div', 'ct ell', esc(c.name)); }, function (c, i) { livePick(i, true); }, function (c, i) { clearTimeout(LIVE.t); LIVE.t = setTimeout(function () { livePick(i, false); }, 450); });
+      LIVE.cl = new VList(v.querySelector('.cats'), 2.9, function (c) { return el('div', 'ct ell', esc(c.name)); }, function (c, i) { livePick(i, true); }, function (c, i) { clearTimeout(LIVE.t); LIVE.t = setTimeout(function () { livePick(i, false); }, 350); });
       LIVE.cl.onPtr = function () { LIVE.zone = 'cats'; livePaint(); };
       LIVE.ch = new VList(v.querySelector('.chs'), 4.6, function (c, i) {
         var r = el('div', 'ch'); var lg = el('div', 'chL'); r.appendChild(lg); r.appendChild(el('div', 'chN ell', esc((i + 1) + '   ' + c.name)));
@@ -299,16 +305,21 @@
     var c = LIVE.cats[i]; if (!c) { return; }
     LIVE.cl.sel = i; LIVE.cl.focusPaint();
     if (LIVE.cur === c.id && LIVE.list.length) { if (enter) { LIVE.zone = 'ch'; livePaint(); } return; }
+    if (LIVE.cur === c.id && LIVE.busy === c.id) { LIVE.wantCh = LIVE.wantCh || enter; return; }   /* ya se está cargando */
+    if (LIVE.cur !== c.id) { cancelKey(LIVE.req); }
+    LIVE.busy = c.id; LIVE.wantCh = enter;
     LIVE.cur = c.id; cls(LIVE.empty, 'hide', true); LIVE.ch.set([]); LIVE.side.innerHTML = 'Cargando ' + esc(c.name) + '…';
     function got(list) {
+      if (LIVE.busy === c.id) { LIVE.busy = null; }
       if (LIVE.cur !== c.id) { return; }
+      enter = enter || LIVE.wantCh;
       LIVE.list = list; LIVE.ch.set(list, 0);
       LIVE.side.innerHTML = list.length ? '<b>' + esc(c.name) + '</b>' + list.length + ' canales' : 'No hay canales en esta categoría.';
       if (enter && list.length) { LIVE.zone = 'ch'; }
       livePaint();
     }
     if (c.id === '#fav') { var f = favs(), o = []; for (var j = 0; j < f.length; j++) { if (f[j].k === 'live') { o.push(f[j]); } } got(o); return; }
-    items('live', c.id, function (e, list) { if (e && !list.length && LIVE.cur === c.id) { LIVE.side.innerHTML = 'No se pudo cargar (' + esc(e) + ').'; return; } got(list); });
+    LIVE.req = items('live', c.id, function (e, list) { if (e && !list.length && LIVE.cur === c.id) { LIVE.busy = null; LIVE.side.innerHTML = 'No se pudo cargar (' + esc(e) + ').'; return; } got(list); });
   }
 
   /* ---------- Mi lista ---------- */
@@ -322,7 +333,7 @@
     show: function () { this.fill(); },
     refresh: function () { this.fill(); },
     fill: function () {
-      var f = favs(); this.g.metrics(); var keep = this.g.f; this.g.set(f); this.g.f = Math.min(keep, Math.max(0, f.length - 1)); this.g.top = -1; this.g.inner.innerHTML = ''; this.g.cards = {}; this.g.paint();
+      var f = favs(); this.g.metrics(); var keep = this.g.f; this.g.set(f); this.g.f = Math.min(keep, Math.max(0, f.length - 1)); this.g.redraw();
       this.h.innerHTML = f.length ? '' : 'Todavía no agregaste nada. En la ficha de una película o serie elige «Mi lista».';
       this.h.style.top = f.length ? '6.2rem' : '9rem';
     },
