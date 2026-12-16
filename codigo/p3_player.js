@@ -255,7 +255,7 @@
     P.seq++; var seq = P.seq, it = P.it, url;
     clearTimeout(P.wdT);
     cueReset();
-    P.opening = { t: t, at: now(), why: why }; P.gotData = false; P.pst = null; P.stAt = 0; P.played = P.played || false; P.lastCT = -1; P.progAt = now(); P.seekTo = 0; P.seekDone = false; P.seekP = null; P.dead = false;
+    P.opening = { t: t, at: now(), why: why }; P.gotData = false; P.metaAt = 0; P.pst = null; P.stAt = 0; P.played = P.played || false; P.lastCT = -1; P.progAt = now(); P.seekTo = 0; P.seekDone = false; P.seekP = null; P.dead = false;
     msgHide();
     spin(true, why === 'inicio' || why === 'canal' ? 'Cargando…' : (why === 'otra' ? 'Probando otra forma de abrir el video…' : (why === 'reconectar' ? 'Reconectando…' : '')));
     if (P.mode === 'fluido') { P.off = P.live ? 0 : Math.max(0, Math.floor(t)); url = flUrl(P.off); }
@@ -328,6 +328,9 @@
       /* canales: si en 20 s no avanza, se prueba otro formato (m3u8 -> ts -> fluido); el aviso de error sale solo si fallan todos */
       if (P.live && el > 20000) { fail('el canal no avanzó en ' + Math.round(el / 1000) + ' s'); return; }
       if (!P.gotData && el > 120000) { fail('el proveedor no envió nada en ' + Math.round(el / 1000) + ' s'); return; }
+      /* la TV ya conoce el video (duración, etc.) pero la imagen no arranca: no sirve esperar más,
+         se prueba el otro camino (reproductor de la TV <-> modo fluido). Antes se quedaba esperando sin fin. */
+      if (P.gotData && !P.live && ((P.metaAt && t - P.metaAt > 35000) || el > 90000)) { fail('la TV recibió el video pero no arrancó en ' + Math.round(el / 1000) + ' s'); return; }
       if (el > 8000) { spinTx((P.live ? 'El canal' : 'El proveedor') + ' está tardando en responder… ' + Math.round(el / 1000) + ' s'); }
     } else if (P.seekP) {
       var cs = V.currentTime || 0;
@@ -354,7 +357,7 @@
     if (!P || P.dead || !mine()) { return; }
     var c = V.currentTime || 0;
     if (n === 'progress' || n === 'loadedmetadata') { P.gotData = true; }
-    if (n === 'loadedmetadata' || n === 'durationchange' || n === 'canplay') { P.gotData = true; applySeek(); if (n === 'durationchange') { paintBar(); } return; }
+    if (n === 'loadedmetadata' || n === 'durationchange' || n === 'canplay') { P.gotData = true; if (P.opening && !P.metaAt) { P.metaAt = now(); } applySeek(); if (n === 'durationchange') { paintBar(); } return; }
     if (n === 'timeupdate') {
       if (P.opening) {
         if (P.seekTo && !P.seekDone) { applySeek(); P.lastCT = -1; return; }
