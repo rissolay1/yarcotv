@@ -3,10 +3,13 @@
 
    La app lo usa SOLO en webOS 2.0, para películas 4K o cuando el usuario elige «Modo Fluido».
    FFmpeg lee la película directo del proveedor y la entrega a la TV:
-   - en copia directa (-c copy): no recodifica imagen ni audio, casi no usa CPU;
+   - la imagen en copia directa (-c:v copy): no se recodifica, casi no usa CPU;
+   - el audio en copia si la TV lo entiende (AAC/MP3); si es AC3/EAC3/DTS (webOS 2.0 no los reproduce en MP4) se pasa a AAC
+     estéreo, igual que el servicio v8 de la 3.x que funcionaba en la TV;
    - sin pistas de subtítulos (-sn): el chip de la TV no tiene subtítulos que dibujar;
    - desde el segundo pedido (-ss): adelantar o «Continuar» = un pedido nuevo, la TV nunca salta dentro del MKV;
-   - en MPEG-TS, como los canales en vivo que la TV ya reproduce.
+   - en MP4 fragmentado (como la 3.x). La TV a veces cierra y vuelve a pedir el mismo video enseguida:
+     se espera 3 s con lo ya entregado guardado (8 MB) y se reusa.
    Nunca hay dos FFmpeg a la vez: cada pedido nuevo corta el anterior. /flstop lo corta al salir de la película,
    y si la app se cierra (se cancela la suscripción) también se corta. */
 var http = require('http');
@@ -20,8 +23,6 @@ try { Service = require('webos-service'); } catch (e) { Service = null; }
 var VER = 9;
 var UA = 'VLC/3.0.20 LibVLC/3.0.20';
 var svc = null;
-/* solo para el banco de pruebas en una PC (nunca en la TV): MP4 con audio AAC, porque Chrome de PC no abre MPEG-TS */
-var PC_TEST = !Service && !!process.env.RT_FL_PCTEST;
 
 /* ======================= registro ======================= */
 var LOG = [], T0 = Date.now();
@@ -52,8 +53,9 @@ function ffReady(cb) {
 }
 
 /* ======================= Modo Fluido ======================= */
-var FL_FIRST = 65000;   /* si en 65 s no sale video, se corta (hay proveedores que tardan ~35 s en empezar) */
-var FL = { cur: null, info: {}, seq: 0 };
+var FL_FIRST = 65000;
+var FL_HIST = 8 * 1048576;   /* lo primero que entregó FFmpeg, por si la TV vuelve a pedir el mismo video enseguida */   /* si en 65 s no sale video, se corta (hay proveedores que tardan ~35 s en empezar) */
+var FL = { cur: null, info: {}, seq: 0, errs: {} };
 
 /* lee de lo que escribe FFmpeg la duración y las pistas de audio (para la barra y el menú de idiomas) */
 function stInfo(s, L) {
@@ -73,26 +75,31 @@ function flKill(s, why) {
   try { s.proc.kill('SIGKILL'); } catch (e) {}
   if (s.res) { try { if (!s.res.headersSent) { s.res.writeHead(504, { 'Access-Control-Allow-Origin': '*' }); } s.res.end(); } catch (e2) {} s.res = null; }
   if (FL.cur === s) { FL.cur = null; }
+  if (!s.out && s.tag) { FL.errs[s.tag] = why + (s.err ? ': ' + lastErr(s) : ''); }
   logAdd('#' + s.id + ' fluido: se cierra (' + why + ') ' + Math.round(s.out / 1048576) + 'MB');
 }
-function flStart(ff, o, id, res, req) {
-  var s = { id: id, tag: o.tag, u: o.u, t: o.t, out: 0, res: res, dead: false, at: Date.now(), media: false, pre: [], preLen: 0,
-    inp: { dur: 0, video: '', audios: [] }, mapped: false, err: '' };
+/* última línea útil de FFmpeg (para el aviso en la TV) */
+function lastErr(s) {
+  var L = String(s.err || '').split('\n'), i, x;
+  for (i = L.length - 1; i >= 0; i--) { x = L[i]; if (/error|failed|invalid|denied|refused|timed out|not found|unable|could not|no such|returned/i.test(x)) { return x.replace(/https?:\/\/\S+/g, '(enlace)').slice(0, 160); } }
+  return L.slice(-3).join(' ').replace(/https?:\/\/\S+/g, '(enlace)').slice(0, 160);
+}
+function flStart(ff, o, id) {
+  var s = { id: id, tag: o.tag, key: o.key, u: o.u, t: o.t, out: 0, res: null, dead: false, at: Date.now(), media: false, pre: [], preLen: 0,
+    hist: [], histLen: 0, histOk: true, inp: { dur: 0, video: '', audios: [] }, mapped: false, err: '' };
   var a = ['-hide_banner', '-nostats', '-loglevel', 'info', '-nostdin', '-user_agent', UA,
     '-rw_timeout', '90000000', '-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '3',
     '-probesize', '1500000', '-analyzeduration', '2000000'];
+  if (/^https:/i.test(o.u)) { a.push('-tls_verify', '0'); }
   if (o.t > 0) { a.push('-ss', String(o.t)); }
-  a.push('-i', o.u, '-map', '0:v:0', '-map', '0:a:' + (o.a >= 0 ? o.a : 0) + '?', '-sn', '-dn');
-  if (PC_TEST) { a.push('-c:v', 'copy', '-c:a', 'aac', '-ac', '2', '-movflags', 'frag_keyframe+empty_moov+default_base_moof', '-f', 'mp4', 'pipe:1'); }
-  else { a.push('-c', 'copy', '-avoid_negative_ts', 'make_zero', '-max_muxing_queue_size', '4096', '-flush_packets', '1', '-f', 'mpegts', 'pipe:1'); }
+  a.push('-i', o.u, '-map', '0:v:0', '-map', '0:a:' + (o.a >= 0 ? o.a : 0) + '?', '-sn', '-dn', '-c:v', 'copy');
+  if (o.x) { a.push('-c:a', 'aac', '-ac', '2', '-b:a', '160k', '-ar', '48000', '-af', 'aresample=async=1'); } else { a.push('-c:a', 'copy'); }
+  a.push('-avoid_negative_ts', 'make_zero', '-max_muxing_queue_size', '4096', '-flush_packets', '1',
+    '-movflags', 'frag_keyframe+empty_moov+default_base_moof', '-f', 'mp4', 'pipe:1');
   try { s.proc = cp.spawn(ff, a, { stdio: ['ignore', 'pipe', 'pipe'] }); }
-  catch (e) { s.dead = true; logAdd('#' + id + ' fluido: no arrancó ffmpeg'); try { res.writeHead(503, { 'Access-Control-Allow-Origin': '*' }); res.end(); } catch (e0) {} return s; }
-  logAdd('#' + id + ' fluido: ' + safeUrl(o.u) + ' desde ' + Math.round(o.t) + 's, copia directa' + (o.a > 0 ? ', audio ' + (o.a + 1) : '') + ', sin subtítulos');
+  catch (e) { s.dead = true; FL.errs[o.tag] = 'no arrancó ffmpeg (' + (e.code || e.message) + ')'; logAdd('#' + id + ' fluido: no arrancó ffmpeg'); return s; }
+  logAdd('#' + id + ' fluido: ' + safeUrl(o.u) + ' desde ' + Math.round(o.t) + 's, imagen copiada, audio ' + (o.x ? '→ AAC' : 'copiado') + (o.a > 0 ? ' (pista ' + (o.a + 1) + ')' : '') + ', sin subtítulos');
   FL.cur = s;
-  res.writeHead(200, { 'Content-Type': PC_TEST ? 'video/mp4' : 'video/mp2t', 'Accept-Ranges': 'none', 'Cache-Control': 'no-cache', 'Access-Control-Allow-Origin': '*' });
-  /* la TV cerró la conexión (cambió de punto, salió o se apagó el video): FFmpeg se corta de inmediato */
-  req.on('close', function () { if (s.res === res) { s.res = null; flKill(s, 'la TV cerró'); } });
-  res.on('drain', function () { if (s.paused && !s.dead) { s.paused = false; try { s.proc.stdout.resume(); } catch (e) {} } });
   s.firstT = setTimeout(function () { if (!s.dead && !s.out) { logAdd('#' + id + ' fluido: el proveedor no entregó video en ' + Math.round(FL_FIRST / 1000) + ' s'); flKill(s, 'sin video'); } }, FL_FIRST);
   var line = '';
   s.proc.stderr.on('data', function (d) {
@@ -105,7 +112,7 @@ function flStart(ff, o, id, res, req) {
     }
   });
   s.proc.stdout.on('data', function (d) {
-    if (s.dead || !s.res) { return; }
+    if (s.dead) { return; }
     /* a la TV no se le manda nada hasta que llegan 24 KB de video (imagen de verdad) */
     if (!s.media) {
       s.pre.push(d); s.preLen += d.length;
@@ -114,7 +121,9 @@ function flStart(ff, o, id, res, req) {
       clearTimeout(s.firstT); logAdd('#' + id + ' fluido: primer video en ' + (Date.now() - s.at) + ' ms');
     }
     s.out += d.length;
+    if (s.histOk) { if (s.histLen + d.length <= FL_HIST) { s.hist.push(d); s.histLen += d.length; } else { s.histOk = false; s.hist = []; s.histLen = 0; } }
     /* control de flujo: si la TV no alcanza a leer, FFmpeg espera (nada se acumula en la memoria de la TV) */
+    if (!s.res) { return; }
     var more = true;
     try { more = s.res.write(d); } catch (e) {}
     if (more === false && !s.paused) { s.paused = true; try { s.proc.stdout.pause(); } catch (e4) {} }
@@ -123,7 +132,7 @@ function flStart(ff, o, id, res, req) {
   s.proc.on('close', function (code) {
     if (s.dead) { return; }
     if (!s.media && s.preLen > 0 && s.res && code === 0) { s.media = true; try { s.res.write(Buffer.concat(s.pre, s.preLen)); } catch (e1) {} s.out = s.preLen; }
-    if (!s.media) { logAdd('#' + id + ' ffmpeg terminó sin video (' + code + '): ' + s.err.split('\n').slice(-4).join(' | ').slice(0, 220)); }
+    if (!s.media) { FL.errs[s.tag] = 'ffmpeg terminó sin video (' + code + '): ' + lastErr(s); logAdd('#' + id + ' ' + FL.errs[s.tag]); }
     s.dead = true; clearTimeout(s.firstT);
     if (s.res) { try { if (!s.res.headersSent) { s.res.writeHead(502, { 'Access-Control-Allow-Origin': '*' }); } s.res.end(); } catch (e3) {} s.res = null; }
     if (FL.cur === s) { FL.cur = null; }
@@ -131,10 +140,30 @@ function flStart(ff, o, id, res, req) {
   });
   return s;
 }
+function flAttach(s, req, res, reuse) {
+  clearTimeout(s.parkT);
+  if (s.dead) { try { res.writeHead(502, { 'Access-Control-Allow-Origin': '*' }); res.end(); } catch (e) {} return; }
+  s.res = res;
+  res.writeHead(200, { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'none', 'Cache-Control': 'no-cache', 'Access-Control-Allow-Origin': '*' });
+  if (reuse) { logAdd('#' + s.id + ' fluido: la TV volvió a pedir el video, se reusa (' + Math.round(s.histLen / 1024) + 'KB)'); for (var i = 0; i < s.hist.length; i++) { try { res.write(s.hist[i]); } catch (e1) {} } }
+  s.paused = false; try { s.proc.stdout.resume(); } catch (e2) {}
+  res.on('drain', function () { if (s.res === res && s.paused && !s.dead) { s.paused = false; try { s.proc.stdout.resume(); } catch (e) {} } });
+  req.on('close', function () {
+    if (s.res !== res) { return; }
+    s.res = null;
+    if (s.dead) { return; }
+    /* la TV a veces cierra y pide lo mismo enseguida: se espera 3 s (FFmpeg en pausa) antes de cortarlo */
+    s.paused = true; try { s.proc.stdout.pause(); } catch (e3) {}
+    s.parkT = setTimeout(function () { flKill(s, 'la TV cerró'); }, s.histOk ? 3000 : 0);
+  });
+}
 function flHandle(req, res, q) {
-  if (req.method === 'HEAD') { res.writeHead(200, { 'Content-Type': PC_TEST ? 'video/mp4' : 'video/mp2t', 'Accept-Ranges': 'none', 'Access-Control-Allow-Origin': '*' }); res.end(); return; }
-  var o = { u: String(q.u || ''), t: Math.max(0, Math.floor(parseFloat(q.t) || 0)), a: parseInt(q.a, 10), tag: String(q.k || '') };
+  if (req.method === 'HEAD') { res.writeHead(200, { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'none', 'Access-Control-Allow-Origin': '*' }); res.end(); return; }
+  var o = { u: String(q.u || ''), t: Math.max(0, Math.floor(parseFloat(q.t) || 0)), a: parseInt(q.a, 10), tag: String(q.k || ''), x: q.x !== '0' };
   if (isNaN(o.a)) { o.a = -1; }
+  o.key = [o.u, o.t, o.a, o.x ? 1 : 0].join('|');
+  var cur0 = FL.cur;
+  if (cur0 && cur0.key === o.key && !cur0.dead && cur0.histOk && !cur0.res) { flAttach(cur0, req, res, true); return; }
   if (!/^https?:\/\//i.test(o.u)) { res.writeHead(400, { 'Access-Control-Allow-Origin': '*' }); res.end('falta u'); return; }
   var id = ++FL.seq, gone = false;
   /* lo anterior se corta YA: nunca dos FFmpeg ni dos conexiones con el proveedor */
@@ -144,7 +173,9 @@ function flHandle(req, res, q) {
     if (gone) { return; }
     if (!ff) { res.writeHead(503, { 'Content-Type': 'text/plain', 'Access-Control-Allow-Origin': '*' }); res.end('ffmpeg: ' + FF.why); return; }
     if (FL.cur) { flKill(FL.cur, 'nuevo pedido'); }
-    flStart(ff, o, id, res, req);
+    var s = flStart(ff, o, id);
+    if (s.dead) { res.writeHead(503, { 'Content-Type': 'text/plain', 'Access-Control-Allow-Origin': '*' }); res.end(FL.errs[o.tag] || 'ffmpeg'); return; }
+    flAttach(s, req, res, false);
   });
 }
 
@@ -163,6 +194,7 @@ function handle(req, res) {
       if (hit) { flKill(c, 'la app salió del video'); }
       json(res, { ok: true, stopped: hit, running: !!(FL.cur && !FL.cur.dead) }); return;
     }
+    if (p === '/flerr') { var kk = String(q.query.k || ''); json(res, { ok: true, err: FL.errs[kk] || '', running: !!(FL.cur && !FL.cur.dead && FL.cur.tag === kk), log: LOG.slice(-6) }); return; }
     if (p === '/flinfo') {
       var u = String(q.query.u || ''), inf = u ? FL.info[u] : null;
       json(res, { ok: FF.ok === true, ff: FF.why, ver: VER, running: !!(FL.cur && !FL.cur.dead), dur: inf ? inf.dur : 0, video: inf ? inf.video : '', audios: inf ? inf.audios : [] });

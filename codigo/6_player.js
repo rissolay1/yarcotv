@@ -116,20 +116,52 @@
       if (!PL || PL.flSeq !== sq || !PL.fl) { return; }
       if (!ok) { flFail(FLS.why || 'sin servicio'); return; }
       PL.flTag = 'f' + now() + '_' + sq;
-      var u = flBase() + '/fl.ts?k=' + PL.flTag + '&t=' + t + '&a=' + (PL.flA || 0) + '&u=' + encodeURIComponent(src);
+      /* como la 3.x que funcionaba en la TV: MP4, imagen copiada, audio a AAC (webOS 2.0 no reproduce AC3/EAC3 aquí) */
+      var u = flBase() + '/fl?k=' + PL.flTag + '&t=' + t + '&a=' + (PL.flA || 0) + '&x=' + (flAac() ? 0 : 1) + '&u=' + encodeURIComponent(src);
       plOpen(PL.ui, 0, { u: u, typed: false, fl: true });
     });
   }
+  /* ¿el audio elegido ya es AAC/MP3? (entonces se copia tal cual) */
+  function flAac() { var AL = audKnown(PL.it) || [], a = AL[PL.flA || 0]; return !!(a && /^(aac|mp3|mp4a)/i.test(String(a.codec || ''))); }
+  /* ¿es una película 4K? (ancho real del video o el nombre) */
+  function flIs4K() { return (V && V.videoWidth >= 3840) || /(^|[^a-z0-9])(4k|uhd|2160p?)([^a-z0-9]|$)/i.test(String(PL && PL.it && PL.it.name || '')); }
   /* texto del botón «Modo Fluido» según el estado */
   function flBtn() { var b = PL && PL.btns, i; for (i = 0; b && i < b.length; i++) { if (b[i]._id === 'fl') { b[i].innerHTML = 'Modo Fluido: ' + (PL.fl ? 'Sí' : 'No'); } } }
   /* el Modo Fluido no pudo: se avisa y se abre como siempre (sin volver a intentarlo con esta película) */
   function flFail(why) {
-    if (!PL) { return; }
-    var at = PL.flOff || 0;
-    PL.fl = false; PL.flNo = true; flBtn();
-    if (PL.w2log) { PL.w2log.push('Modo Fluido ✗ ' + why); }
-    toast('El Modo Fluido no pudo abrir el video (' + why + '): se abre de forma normal.', 6000);
-    plOpen(PL.ui, at);
+    if (!PL || PL.flFailing) { return; }
+    var at = PL.flOff || 0, tag = PL.flTag, it = PL.it, sq = PL.flSeq, done = false;
+    PL.flFailing = true;
+    destruirReproductor();
+    spin(true, 'Modo Fluido: revisando el error…');
+    /* se le pide al servicio el error exacto (lo que dijo FFmpeg), si llegó a arrancar */
+    function go(real) {
+      if (done) { return; } done = true;
+      if (!PL || PL.it !== it || PL.flSeq !== sq) { return; }
+      PL.flFailing = false; PL.fl = false; PL.flNo = true; flBtn();
+      var msg = real ? why + ' — ' + real : why;
+      if (PL.w2log) { PL.w2log.push('Modo Fluido ✗ ' + msg); }
+      if (flIs4K()) {
+        /* 4K: en el <video> de la app el chip muestra los subtítulos del MKV y vuelve a 0:00 al adelantar.
+           Se abre en el reproductor de la TV de LG (sus propios subtítulos y adelantar). */
+        toast('El Modo Fluido no pudo abrir el video (' + msg + '). Se abre en el Reproductor de la TV.', 8000);
+        w2OpenSystem(at);
+      } else {
+        toast('El Modo Fluido no pudo abrir el video (' + msg + '): se abre de forma normal.', 8000);
+        plOpen(PL.ui, at);
+      }
+    }
+    if (!tag || !FLS.ok) { go(''); return; }
+    setTimeout(function () { go(''); }, 2500);
+    try {
+      var x = new XMLHttpRequest();
+      x.onreadystatechange = function () {
+        if (x.readyState !== 4) { return; }
+        var o = null; try { o = JSON.parse(x.responseText); } catch (e) {}
+        go(o && o.err ? String(o.err) : (o && !o.running ? 'FFmpeg no entregó video' : ''));
+      };
+      x.open('GET', flBase() + '/flerr?k=' + encodeURIComponent(tag), true); x.send(null);
+    } catch (e2) { go(''); }
   }
   /* botón «Modo Fluido»: lo prende o lo apaga para esta película, desde el punto actual */
   function flToggle() {
@@ -419,10 +451,13 @@
   }
   /* webOS 2: «Abrir en Reproductor de la TV». Se guarda el punto, se pausa y se libera el <video> de la app
      y se abre el reproductor del sistema de LG (permite adelantar en 4K y cambiar o apagar sus subtítulos). */
-  function w2OpenSystem() {
+  function w2OpenSystem(atIn) {
     if (!PL || PL.live) { return; }
-    var url = PL.fl ? PL.flSrc : PL.w2final || PL.w2url || PL.urls[PL.ui], title = String(PL.it && PL.it.name || 'YarcoTV'), at = V ? pT() : 0;
-    plSave();
+    var url = PL.fl ? PL.flSrc : PL.w2final || PL.w2url || PL.urls[PL.ui], title = String(PL.it && PL.it.name || 'YarcoTV'), at = atIn != null ? atIn : (V ? pT() : 0);
+    /* se guarda el punto solo si el video llegó a reproducirse (si no, se conserva el de «Continuar viendo») */
+    /* nunca la dirección del Modo Fluido (127.0.0.1): el reproductor de la TV recibe el enlace de la película */
+    if (/^http:\/\/127\.0\.0\.1:\d+\/fl/.test(String(url || ''))) { url = PL.flSrc || PL.urls[PL.ui]; }
+    if (PL.started && atIn == null) { plSave(); }
     destruirReproductor();
     spin(true, 'Abriendo el reproductor de la TV…');
     var go = function (ok) {

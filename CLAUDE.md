@@ -245,3 +245,4 @@ La TV ofrece la versión nueva en «Buscar actualizaciones». La rama `fabrica-4
 - Pedido del usuario: películas normales como la 4.2.1; Modo Fluido (servicio + FFmpeg `-c copy -sn -ss`, MPEG-TS) SOLO para 4K en esWebOS2 y con botón manual; FFmpeg se mata al salir (`destruirReproductor` → `/flstop`; `PLS.leave` → se cancela la suscripción).
 - La 4.2.3 (apertura con `mediaOption` `playTime.start`) hizo que la TV mostrara subtítulos del MKV: NO volver a usarla.
 - `servicio/ffmpeg` no está en git: copiarlo del instalador 3.0.5/4.2.4 antes de `codigo/pack.sh`.
+- 4.2.5: el MPEG-TS con EAC3 copiado dio «error 0» en la TV real → el Modo Fluido entrega MP4 fragmentado + AAC (como la 3.x). Si falla en 4K → Reproductor de la TV (photovideo) con el enlace real, nunca el de 127.0.0.1.

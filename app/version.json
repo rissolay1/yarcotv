@@ -1,5 +1,5 @@
 {
   "version": "1.0.0",
-  "latest": "4.2.4",
-  "notas": "webOS 2.0: las películas vuelven a abrir como en la 4.2.1. Las 4K usan el Modo Fluido (copia directa, sin subtítulos del archivo): adelantar y «Continuar viendo» ya no vuelven a 0:00. Botón «Modo Fluido» en el reproductor para cualquier película. Requiere instalar el .ipk (trae el servicio)."
+  "latest": "4.2.5",
+  "notas": "webOS 2.0: arreglado el «error 0» del Modo Fluido (ahora MP4 con audio AAC, como la 3.x). Si aún falla, el aviso muestra el error exacto y las películas 4K se abren en el Reproductor de la TV. Requiere instalar el .ipk (trae el servicio)."
 }
