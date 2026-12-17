@@ -1,6 +1,6 @@
 # YarcoTV — documento de traspaso para Claude Code
 
-Última actualización: 16 de diciembre de 2026 · versión publicada: **4.2.11** · versión de fábrica: **4.2.8** (estable)
+Última actualización: 16 de diciembre de 2026 · versión publicada: **4.2.12** · versión de fábrica: **4.2.8** (estable)
 
 ---
 
@@ -252,3 +252,4 @@ La TV ofrece la versión nueva en «Buscar actualizaciones». La rama `fabrica-4
 - 4.2.9 (pedido del usuario): FAB_VER = '4.2.8', FAB_URL = rama estable-4.2.8 (no se toca nunca; etiqueta v4.2.8-estable). fabRestore corrige al bajar el app.js de la 4.2.8 su FAB_VER/FAB_URL para que se reconozca como fábrica («En uso»). La rama fabrica-4.1.2 sigue intacta.
 - 4.2.10: servicio v12 (TsFix: Cluster Timestamp − inicio del bloque; Duration = lo que queda; SS_CAP 4,2 GB; /ssstat = bytes enviados por video). App: vT() = seekTo mientras carga el salto; toff = ssAt con sp.rebase; w2Next en salto por el servicio reintenta 2 veces y luego aviso «No se pudo adelantar» (nunca directo desde 0:00); sspos fallido también reintenta; flowPoll: espera mientras lleguen datos (abrir: hasta 4 min; reproducción: reabre tras 30 s sin datos); plEnded con ssCap sigue con ssJump; fiLater. PL.reLog guarda motivos de reapertura. Medido el 2026-12-16: proveedor de la lista 1 entre 0,15 y 1,5 MB/s con cortes; Clayface pide ~1,07 MB/s.
 - 4.2.11: webOS 2: seekStep → w2SeekStep (aplica al soltar con PLS.keyUp / keyup en 7_init; respaldo 1,5 s; paso por tiempo mantenido; base = salto pendiente). webOS 3 usa el seekStep de siempre. Servicio v13: pipeUp con reserva READ_AHEAD 16 MB; upBytes rechaza 200 cuando se pidió desde la mitad; el segundo SeekHead se reintenta 3 veces y la falla no se guarda (delete INFO[u]).
+- 4.2.12: webOS 3: subtítulo de MKV elegido → w3SubVia reabre por el servicio (W3SVC, plOpen rama !esWebOS2 con fixUrl) y svcEmb lee /subs; en MKV se listan los 'emb' (no 'html'). webOS 2: playVodApp no espera /mkvinfo (fiLater en paralelo), ssWanted sin exigir fi.ss (también si fi desconocido), seekTo sin fi → ssJump, ssFallback sin exigir fi.ss, vD usa PL.ssDur (de /sspos). svcVerCheck avisa si FIX.ver < 14. Servicio v14: mkvHandle desde el byte 0 sin cabecera conocida lee la cabecera del mismo stream (mkvInfo con headSrc) y escribe esos bytes antes de pipeUp; upBytes con tiempo máximo (45 s + 1 s/100 KB); actPrune cierra conexiones en pausa >3 s al llegar un pedido nuevo; /log empieza con «servicio vNN» y la app lo lee en svcVerAsk al conectar. fiLater solo después de started (no compite con la cabecera).

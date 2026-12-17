@@ -24,7 +24,7 @@ var urlm = require('url');
 var Service;
 try { Service = require('webos-service'); } catch (e) { Service = null; }
 
-var VER = 13;
+var VER = 14;
 var SS_CAP = 4200000000;
 var READ_AHEAD = 16777216;   /* 16 MB por conexión */
 var SSF = {};   /* por video: bytes ya enviados a la TV y cuándo (la app ve si siguen llegando datos) */
@@ -77,8 +77,11 @@ function upBytes(url, a, b, ua, cb) {
     r.on('data', function (d) { if (len < max) { bufs.push(d); len += d.length; } if (len >= max) { try { r.destroy(); } catch (e) {} fin(); } });
     r.on('end', fin); r.on('error', fin);
     var did = false;
+    /* el proveedor respondió pero dejó de mandar datos: no se espera para siempre (si no, esa película quedaba
+       trabada en el servicio hasta reiniciar la TV); con lo que llegó, o como error para reintentar */
+    var tmo = setTimeout(function () { if (!did) { try { r.destroy(); } catch (e) {} fin(); } }, 45000 + Math.ceil(max / 102400) * 1000);   /* + 1 s por cada 100 KB */
     var cr = /\/(\d+)/.exec(r.headers['content-range'] || ''), total = cr ? parseInt(cr[1], 10) : (r.statusCode === 200 && r.headers['content-length'] ? parseInt(r.headers['content-length'], 10) : 0);
-    function fin() { if (did) { return; } did = true; var all = Buffer.concat(bufs, len); cb(null, all.slice(0, max), r.statusCode, total); }
+    function fin() { if (did) { return; } did = true; clearTimeout(tmo); var all = Buffer.concat(bufs, len); cb(null, all.slice(0, max), r.statusCode, total); }
   });
 }
 
@@ -135,7 +138,7 @@ function putUint(v, n) { var a = [], k; for (k = n - 1; k >= 0; k--) { a[k] = v 
 
 /* qué bytes cambiar en este MKV (se calcula una vez por enlace) */
 var INFO = {}, INFO_N = [];
-function mkvInfo(u, ua, cb) {
+function mkvInfo(u, ua, cb, headSrc) {
   var I = INFO[u];
   if (I && I.ready) { cb(I); return; }
   if (I) { I.wait.push(cb); return; }
@@ -146,7 +149,7 @@ function mkvInfo(u, ua, cb) {
     logAdd('cabecera ' + safeUrl(u) + ': ' + I.subs + ' subtítulos ocultos al chip, índice de saltos ' + (I.cues || 'sin cambios') + (why ? ' (' + why + ')' : ''));
     var w = I.wait; I.wait = []; for (var i = 0; i < w.length; i++) { w[i](I); }
   }
-  upBytes(u, 0, HEADLEN - 1, ua, function (err, b, st, total) {
+  (headSrc || function (k) { upBytes(u, 0, HEADLEN - 1, ua, k); })(function (err, b, st, total) {
     if (!err && b) { I.size = total || 0; }
     if (err || !b || b.length < 64) {
       done('no se pudo leer la cabecera: ' + (err ? err.message : 'vacía'));
@@ -421,6 +424,12 @@ function actAdd(u, o) {
   for (i = L.length - 1; i >= 0; i--) { if (L[i].pausedAt && t - L[i].pausedAt > 60000) { logAdd('#' + L[i].id + ' conexión abandonada: se cierra'); L[i].kill(); } }
   L.push(o);
 }
+/* pedido nuevo de la misma película: las conexiones que la TV dejó en pausa (abandonadas) se cierran YA, para no
+   gastar conexiones de la cuenta (el proveedor permite pocas y las comparten las TVs) */
+function actPrune(u) {
+  var L = ACT[u], i, t = Date.now(); if (!L) { return; }
+  for (i = L.length - 1; i >= 0; i--) { if (L[i].pausedAt && t - L[i].pausedAt > 3000) { logAdd('#' + L[i].id + ' conexión en pausa: se cierra (pedido nuevo)'); L[i].kill(); } }
+}
 function actDel(u, o) { var L = ACT[u], i; if (!L) { return; } for (i = 0; i < L.length; i++) { if (L[i] === o) { L.splice(i, 1); break; } } if (!L.length) { delete ACT[u]; } }
 
 /* pasa la respuesta del proveedor a la TV (con control de flujo) */
@@ -464,14 +473,38 @@ var REQ = 0;
 function mkvHandle(req, res, q) {
   var u = String(q.u || ''), id = ++REQ, ua = req.headers['user-agent'], tq = parseFloat(q.t || '0') || 0;
   if (!/^https?:\/\//i.test(u)) { res.writeHead(400, { 'Access-Control-Allow-Origin': '*' }); res.end(); return; }
+  actPrune(u);
   var range = req.headers.range || '', m = /bytes=(\d+)-(\d*)/.exec(range), start = m ? parseInt(m[1], 10) : 0, closed = false, upReq = null;
   req.on('close', function () { closed = true; if (upReq) { try { upReq.abort(); } catch (e) {} } });
+  /* arranque rápido: si todavía no se conoce la cabecera y la TV pide desde el byte 0, la cabecera se lee del MISMO
+     video que ya viene (antes era un pedido aparte al proveedor: otra espera y otra conexión de las 3 de la cuenta) */
+  var pre = null;
+  if (!(tq > 0) && start === 0 && !INFO[u] && req.method !== 'HEAD') {
+    upReq = upGet(u, 'GET', range, ua, function (err, r) {
+      if (closed) { if (r) { try { r.destroy(); } catch (e) {} } return; }
+      if (err) { serve(null, err, null); return; }
+      var bufs = [], len = 0, got = false, cr0 = /\/(\d+)/.exec(r.headers['content-range'] || ''), total = cr0 ? parseInt(cr0[1], 10) : (r.headers['content-length'] ? parseInt(r.headers['content-length'], 10) : 0);
+      function head() {
+        if (got) { return; } got = true; clearTimeout(tmo);
+        r.removeListener('data', onD); r.removeListener('end', head); r.pause();
+        pre = Buffer.concat(bufs, len);
+        mkvInfo(u, ua, function (I) { if (closed) { try { r.destroy(); } catch (e) {} return; } serve(I, null, r); },
+          function (k) { k(pre.length >= 64 ? null : new Error('vacía'), pre.slice(0, HEADLEN), r.statusCode, total); });
+      }
+      function onD(d) { bufs.push(d); len += d.length; if (len >= HEADLEN) { head(); } }
+      var tmo = setTimeout(head, 45000);
+      r.on('data', onD); r.on('end', head);
+    });
+    return;
+  }
   mkvInfo(u, ua, function (I) {
     if (closed) { return; }
     if (tq > 0 && I.head && I.size) { ssHandle(req, res, u, tq, I, ua, id, m); return; }
-    upReq = upGet(u, req.method === 'HEAD' ? 'HEAD' : 'GET', range, ua, function (err, r) {
-      if (closed) { if (r) { try { r.destroy(); } catch (e) {} } return; }
-      if (err) { logAdd('#' + id + ' proveedor: ' + err.message); try { res.writeHead(502, { 'Access-Control-Allow-Origin': '*' }); res.end(); } catch (e0) {} return; }
+    upReq = upGet(u, req.method === 'HEAD' ? 'HEAD' : 'GET', range, ua, function (err, r) { if (closed) { if (r) { try { r.destroy(); } catch (e) {} } return; } serve(I, err, r); });
+  });
+  function serve(I, err, r) {
+    {
+      if (err || !I) { logAdd('#' + id + ' proveedor: ' + (err ? err.message : 'sin cabecera')); try { res.writeHead(502, { 'Access-Control-Allow-Origin': '*' }); res.end(); } catch (e0) {} return; }
       var h = { 'Accept-Ranges': 'bytes', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-cache',
         'Content-Type': r.headers['content-type'] && !/octet|text|html/i.test(r.headers['content-type']) ? r.headers['content-type'] : 'video/x-matroska' };
       if (r.headers['content-length']) { h['Content-Length'] = r.headers['content-length']; }
@@ -483,14 +516,17 @@ function mkvHandle(req, res, q) {
       if (req.method === 'HEAD') { r.resume(); res.end(); return; }
       var P = I.patches, minAt = HEADLEN, col = new SubCol(I);
       for (var i = 0; i < P.length; i++) { if (P[i].at < minAt) { minAt = P[i].at; } }
-      pipeUp(req, res, u, r, id, function (d) {
+      var onC = function (d) {
         var f = SSF[u] || (SSF[u] = { sent: 0, at: 0 }); f.sent += d.length; f.at = Date.now();
         if (P.length && pos < HEADLEN && pos + d.length > minAt) { patchChunk(d, pos, P); }
         pos += d.length;
         col.feed(d);
-      });
-    });
-  });
+      };
+      if (pre && pre.length) { onC(pre); res.write(pre); pre = null; }   /* lo que ya llegó mientras se leía la cabecera */
+      pipeUp(req, res, u, r, id, onC);
+      try { r.resume(); } catch (e2) {}   /* estaba en pausa mientras se leía la cabecera */
+    }
+  }
 }
 /* /mkv?u=…&t=SEG: un MKV que empieza en el bloque de video de ese minuto (cabecera + el archivo desde ahí) */
 function ssHandle(req, res, u, tq, I, ua, id, m) {
@@ -526,7 +562,7 @@ function handle(req, res) {
   var q = urlm.parse(req.url, true), p = q.pathname;
   try {
     if (p === '/ping') { res.writeHead(200, { 'Content-Type': 'text/plain', 'Access-Control-Allow-Origin': '*' }); res.end('ok'); return; }
-    if (p === '/log') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Access-Control-Allow-Origin': '*' }); res.end(LOG.join('\n')); return; }
+    if (p === '/log') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Access-Control-Allow-Origin': '*' }); res.end('servicio v' + VER + '\n' + LOG.join('\n')); return; }   /* la primera línea siempre dice la versión (la app la lee) */
     if (p === '/mkv') { mkvHandle(req, res, q.query); return; }
     if (p === '/mkvinfo') {
       var u = String(q.query.u || '');

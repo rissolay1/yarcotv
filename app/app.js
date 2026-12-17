@@ -7,7 +7,7 @@
    el video carga; los idiomas se piden cuando el video ya avanza. */
 (function () {
   'use strict';
-  var VERSION = '4.2.11';
+  var VERSION = '4.2.12';
   /* versión de fábrica: a la que se puede volver desde Ajustes si una actualización futura falla */
   /* versión de fábrica = la estable elegida por el usuario (4.2.8). Vive en la rama estable-4.2.8, que no se toca nunca */
   var FAB_VER = '4.2.8';
@@ -1814,6 +1814,7 @@
       if (done) { return; } clearTimeout(tm);
       if (r && r.returnValue && r.port) { FIX.port = r.port; }
       end(!!(r && r.returnValue), (r && r.errorText) || 'sin servicio');
+      if (r && r.returnValue) { svcVerAsk(); }
     });
     if (!FIX.b) { clearTimeout(tm); end(false, 'sin servicio'); }
   }
@@ -1850,7 +1851,9 @@
   /* webOS 2: archivos de más de 4 GB (o en los que un salto normal ya falló) se adelantan «por el servicio»:
      el video se vuelve a abrir empezando en el minuto pedido, sin que la TV tenga que saltar dentro del archivo */
   function ssKey(it) { return 'v4_ss_' + SRC + '_' + hKey(it); }
-  function ssWanted() { return !!(PL && PL.fixOn !== false && FIX.ok && PL.fi && PL.fi.ss && (PL.fi.big || store.get(ssKey(PL.it), 0))); }
+  /* webOS 2: el salto va por el servicio si el archivo es pesado, si ya volvió a 0:00 antes, o si todavía no se sabe
+     (proveedor lento: la cabecera tarda). El servicio decide al final con /sspos. Un MKV liviano conocido salta normal. */
+  function ssWanted() { return !!(PL && PL.fixOn !== false && FIX.ok && (!PL.fi || PL.fi.big || store.get(ssKey(PL.it), 0))); }
   /* webOS 2: ¿las películas y series se abren en el reproductor de la TV? (Ajustes › Reproductor de películas; por defecto sí) */
   function vodNative() { return esWebOS2 && store.get('v4_vodp', 'app') === 'tv'; }
   function vodTitle(it) {
@@ -1898,12 +1901,11 @@
       fixService(function (ok) {
         if (PL !== pl0 || SCR !== PLS) { return; }
         if (!ok) { plOpen(0, PL.start); return; }
-        fixGet('/mkvinfo?u=' + encodeURIComponent(PL.urls[0]), 40000, function (fi) {
-          if (PL !== pl0 || SCR !== PLS) { return; }
-          PL.fi = fi && fi.ok ? fi : null;
-          PL.ssOn = ssWanted();
-          plOpen(0, PL.start);
-        });
+        /* arranque sin esperar: el video se abre ya y los datos del archivo llegan en segundo plano (antes se esperaban
+           hasta 40 s). Con «Continuar» se abre por el servicio desde el minuto guardado. */
+        PL.fi = null; PL.ssOn = PL.start > 30 && ssWanted();
+        plOpen(0, PL.start);   /* los datos del archivo se piden cuando ya hay imagen (started → fiLater): el servicio
+                                  ya leyó la cabecera del mismo video y responde en seguida, sin otro pedido al proveedor */
       });
       return;
     }
@@ -1948,7 +1950,11 @@
     var v = vidNew();
     setTimeout(function () {
       if (!PL || PL.seq !== seq || V !== v) { return; }
-      if (!esWebOS2) { vidSource(v, PL.urls[n]); vPlay(); return; }
+      if (!esWebOS2) {
+        PL.fixOn = !!(W3SVC && FIX.ok && !PL.live && /\.mkv(\?|#|$)/i.test(String(PL.urls[n] || '')));
+        PL.w2url = PL.urls[n];
+        vidSource(v, PL.fixOn ? fixUrl(PL.urls[n]) : PL.urls[n]); vPlay(); return;
+      }
       /* webOS 2: arranque directo, sin consultas previas: la dirección tal cual, sin type (salvo el intento con mediaOption) */
       PL.w2final = PL.w2url;
       PL.fixOn = !alt.typed && !alt.noFix && FIX.ok && fixWanted(PL.w2url);
@@ -1959,7 +1965,7 @@
         fixGet('/sspos?u=' + encodeURIComponent(PL.w2url) + '&t=' + Math.floor(want), 60000, function (sp) {
           if (!PL || PL.seq !== seq || V !== v) { return; }
           if (!sp || !sp.ok) { w2Next('sin punto de salto'); return; }   /* se reintenta desde el mismo punto (nunca desde 0:00) */
-          PL.ssAt = sp.at || 0; PL.seekDone = true; PL.ssRebase = !!sp.rebase; PL.ssCap = !!sp.cap;
+          PL.ssAt = sp.at || 0; PL.ssDur = sp.dur || PL.ssDur || 0; PL.seekDone = true; PL.ssRebase = !!sp.rebase; PL.ssCap = !!sp.cap;
           vidSource(v, fixUrl(PL.w2url) + '&t=' + Math.floor(want), 'none'); vPlay();
         });
         return;
@@ -2077,7 +2083,7 @@
     if (esWebOS2 && PL && PL.ssOn && !PL.started && PL.seekTo > 0) { return PL.seekTo; }   /* salto por el servicio cargando: el punto pedido */
     return (V ? V.currentTime || 0 : 0) + (PL && PL.toff || 0);
   }
-  function vD() { if (PL && PL.ssOn && PL.fi && PL.fi.dur) { return PL.fi.dur; } return V && V.duration && isFinite(V.duration) ? V.duration : 0; }
+  function vD() { if (PL && PL.ssOn && PL.fi && PL.fi.dur) { return PL.fi.dur; } if (PL && PL.ssAt > 0 && PL.ssDur) { return PL.ssDur; } return V && V.duration && isFinite(V.duration) ? V.duration : 0; }
   function vPlay() { if (!V) { return; } try { var p = V.play(); if (p && p['catch']) { p['catch'](function () {}); } } catch (e) {} }
   function spin(on, txt) { cls($('plSpin'), 'hide', !on); if (txt != null) { $('plSpinTx').innerHTML = esc(txt); } }
 
@@ -2464,7 +2470,7 @@
   }
   function seekTo(s, tries) {
     if (!V || !PL.started) { return; }
-    if (esWebOS2 && PL.fixOn && PL.ssOn) { ssJump(s); return; }
+    if (esWebOS2 && PL.fixOn && (PL.ssOn || (!PL.fi && FIX.ok))) { PL.ssOn = true; ssJump(s); return; }   /* sin datos del archivo todavía: por el servicio, nunca a ciegas */
     if (esWebOS2) {
       /* webOS 2: solo dentro del tramo que la TV dice que se puede saltar; si no hay tramo (0 / Infinity)
          o el video ya volvió a 0:00 al adelantar, no se salta: así no se pierde el punto de la película */
@@ -2492,7 +2498,7 @@
   }
   /* la TV volvió a 0:00 al adelantar: este video se adelanta por el servicio desde ahora (y se recuerda) */
   function ssFallback(pre, goal) {
-    if (!PL || !PL.fixOn || !PL.fi || !PL.fi.ss) { return false; }
+    if (!PL || !PL.fixOn) { return false; }   /* el servicio decide si hay índice (antes se exigía saberlo de antemano) */
     PL.w2guard = null; store.set(ssKey(PL.it), 1); PL.ssOn = true; PL.seeking = false; PL.isSeeking = false;
     if (pre > 3) { histSave(PL.it, pre, vD() || (V && V.duration) || 0); }
     ssJump(goal);
@@ -2500,10 +2506,34 @@
   }
   function fiLater(pl0) {
     if (pl0.fiAsk) { return; } pl0.fiAsk = true;
-    fixGet('/mkvinfo?u=' + encodeURIComponent(pl0.urls[0]), 60000, function (fi) {
-      if (PL !== pl0 || !fi || !fi.ok) { return; }
-      PL.fi = fi; if (!PL.ssOn) { PL.ssOn = ssWanted(); }
+    fixGet('/mkvinfo?u=' + encodeURIComponent(pl0.urls[0]), 90000, function (fi) {
+      if (PL !== pl0) { return; }
+      if (!fi || !fi.ok) { pl0.fiAsk = false; return; }   /* se vuelve a pedir en el próximo arranque o salto */
+      PL.fi = fi; svcVerCheck(fi.ver);
+      if (!PL.ssAt) { PL.ssOn = ssWanted(); }   /* en un video armado por el servicio se sigue saltando por el servicio */
     });
+  }
+  /* el servicio solo se actualiza instalando el .ipk (la actualización desde la app cambia la app, no el servicio) */
+  var SVC_NEED = 14, SVC_WARNED = false;
+  /* versión del servicio apenas responde (antes de abrir el video): todas las versiones escriben «servicio vNN listo» en /log */
+  function svcVerAsk() {
+    if (FIX.verAsked) { return; } FIX.verAsked = true;
+    var x = new XMLHttpRequest(), tm = setTimeout(function () { try { x.abort(); } catch (e) {} }, 4000);
+    try {
+      x.open('GET', 'http://127.0.0.1:' + FIX.port + '/log', true);
+      x.onreadystatechange = function () {
+        if (x.readyState !== 4) { return; } clearTimeout(tm);
+        var m = x.status === 200 && /servicio v(\d+)/.exec(x.responseText || '');
+        if (m) { svcVerCheck(parseInt(m[1], 10)); }
+      };
+      x.send(null);
+    } catch (e) { clearTimeout(tm); }
+  }
+  function svcVerCheck(v) {
+    FIX.ver = v || 0;
+    if (FIX.ver >= SVC_NEED || SVC_WARNED) { return; }
+    SVC_WARNED = true;
+    toast('El servicio de la TV es antiguo (v' + (FIX.ver || '?') + '). Para adelantar bien instala el .ipk ' + VERSION + ' y reinicia la TV.', 9000);
   }
   function ssJump(s) {
     var d = vD(); if (d) { s = Math.min(s, Math.max(0, d - 5)); } s = Math.max(0, s);
@@ -2803,7 +2833,9 @@
       PL.probing = true; var sq = PL.seq;
       subsProbe(PL.it, function () { if (PL && PL.seq === sq) { PL.probing = false; PL.probeTried = true; tracksRefresh(); } });
     }
-    for (i = 0; i < H.subs.length; i++) { sList.push({ n: H.subs[i].n, how: 'html', k: H.subs[i].i }); }
+    var w3emb = false;
+    if (!esWebOS2 && probe && probe.length) { for (i = 0; i < probe.length; i++) { if (probe[i].fmt === 'mkv' && mkvTextCodec(probe[i].codec)) { w3emb = true; } } }
+    for (i = 0; i < H.subs.length && !w3emb; i++) { sList.push({ n: H.subs[i].n, how: 'html', k: H.subs[i].i }); }
     if (!sList.length && probe && probe.length) {
       for (i = 0; i < probe.length; i++) {
         var p = probe[i], isMp4 = p.fmt === 'mp4' || (!p.fmt && /^(mp4|m4v|mov)$/i.test(PL.it.ext || ''));
@@ -2876,9 +2908,25 @@
     if (sb) { sb.style.display = ''; }
     if (x.how === 'html') { try { t[x.k].mode = 'showing'; } catch (e2) {} }
     else if (x.how === 'ext') { subUse(x.k); }
+    else if (x.how === 'emb' && x.mkv && !esWebOS2 && !PL.fixOn && !PL.live && !FIX.no) { w3SubVia(x); return; }
     else if (x.how === 'emb') { subEmb(x); return; }
     else if (x.how === 'img') { PL.sSel = null; PL.subX = null; toast('Ese subtítulo es una imagen (PGS/VobSub): la app solo puede mostrar subtítulos de texto.'); return; }
     toast('Subtítulos: ' + x.n);
+  }
+  /* webOS 3: los subtítulos de un MKV se leen del MISMO video que pasa por el servicio de la app. Antes la app bajaba
+     la película otra vez en trozos de 1 MB para buscarlos: con un proveedor lento (y pocas conexiones) el video se
+     trababa y los subtítulos nunca llegaban. Se reabre en el mismo minuto por el servicio; si no hay servicio, como antes. */
+  var W3SVC = false;
+  function w3SubVia(x) {
+    var pl0 = PL, at = vT();
+    spin(true, 'Activando subtítulos…');
+    fixService(function (ok) {
+      if (PL !== pl0 || SCR !== PLS) { return; }
+      if (!ok) { spin(false); subEmb(x); return; }
+      W3SVC = true; plSave();
+      toast('Subtítulos: ' + x.n);
+      plOpen(PL.ui, at);   /* started() vuelve a activar PL.subX, ya por el servicio */
+    });
   }
   /* otro enlace (por ejemplo, el mismo título en otro idioma): se guarda el minuto y se retoma al cargar */
   function cambiarFuente(url) {

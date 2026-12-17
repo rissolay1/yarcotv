@@ -1,5 +1,5 @@
 {
   "version": "1.0.0",
-  "latest": "4.2.11",
-  "notas": "webOS 2.0: mantener presionado ◀ ▶ ahora adelanta y retrocede de forma pareja (el salto se aplica al soltar) también en 4K. El servicio sigue descargando por delante aunque la TV se ocupe un momento, y vuelve a intentar leer el índice si el proveedor falla. Instala el .ipk para tener el servicio nuevo."
+  "latest": "4.2.12",
+  "notas": "Reproductor adaptativo. webOS 3.0: los subtítulos del MKV se leen del mismo video por el servicio de la app (antes se bajaba la película dos veces y no llegaban). webOS 2.0: arranque sin esperas previas y adelantar siempre por el servicio en 4K (nunca vuelve a 0:00); aviso si el servicio de la TV es antiguo. IMPORTANTE: instala el .ipk 4.2.12 y reinicia la TV (la actualización desde la app no cambia el servicio)."
 }
