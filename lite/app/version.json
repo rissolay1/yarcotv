@@ -1,4 +1,4 @@
 {
-  "latest": "1.0.1",
-  "notas": "YarcoTV Lite 1.0.1 (solo LG webOS 2.0): lista por codigo QR dentro de la red de casa (la TV abre su propia pagina, como YarcoTV 2.1); el video se abre como en YarcoTV 2.1 (un solo reproductor, pausa de 250 ms y otra forma si una falla); varias TVs a la vez: al salir o cambiar se liberan las conexiones de la cuenta, el servicio se reabre solo si se cae, y el aviso dice si la cuenta esta llena. Diseno como YarcoTV (menu arriba, pelicula destacada en Inicio, fichas con fondo). El idioma del audio elegido en el menu ahora si cambia."
+  "latest": "1.0.2",
+  "notas": "YarcoTV Lite 1.0.2 (solo LG webOS 2.0): Salir cierra la app; mientras carga ya no sale el aviso de que el servidor tarda (solo el circulo). Incluye todo lo de la 1.0.1: diseno como YarcoTV, cambio de idioma del audio, circulo con porcentaje al adelantar."
 }

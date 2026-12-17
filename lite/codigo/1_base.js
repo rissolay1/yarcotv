@@ -4,7 +4,7 @@
    van directo al reproductor de la TV. Pantallas livianas: solo se dibujan las tarjetas que se ven. */
 (function () {
   'use strict';
-  var VERSION = '1.0.1';
+  var VERSION = '1.0.2';
   var UPD = window.LT_UPD || 'https://raw.githubusercontent.com/rissolay1/yarcotv/main/lite/app/';
   var KEY = { L: 37, U: 38, R: 39, D: 40, OK: 13, BACK: 461, ESC: 27, BS: 8, PLAY: 415, PAUSE: 19, PP: 10252, STOP: 413,
     FF: 417, RW: 412, CHU: 33, CHD: 34, RED: 403, GREEN: 404, YELLOW: 405, BLUE: 406 };
@@ -77,8 +77,10 @@
     } catch (e) { if (cb) { cb(null); } return null; }
   }
   function appExit() {
-    try { if (window.PalmSystem && PalmSystem.platformBack) { PalmSystem.platformBack(); return; } } catch (e) {}
+    /* window.close() cierra la app de verdad (platformBack solo la mandaba al fondo y quedaba abierta);
+       si la TV no la cierra, se vuelve al menú de LG como antes */
     try { window.close(); } catch (e2) {}
+    setTimeout(function () { try { if (window.PalmSystem && PalmSystem.platformBack) { PalmSystem.platformBack(); } } catch (e) {} }, 400);
   }
 
   /* ---------- contenido para adultos: siempre oculto ---------- */
