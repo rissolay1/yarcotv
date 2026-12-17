@@ -4,7 +4,7 @@
    el video carga; los idiomas se piden cuando el video ya avanza. */
 (function () {
   'use strict';
-  var VERSION = '4.2.14';
+  var VERSION = '4.2.15';
   /* versión de fábrica: a la que se puede volver desde Ajustes si una actualización futura falla */
   /* versión de fábrica = la estable elegida por el usuario (4.2.8). Vive en la rama estable-4.2.8, que no se toca nunca */
   var FAB_VER = '4.2.8';
@@ -111,9 +111,13 @@
   }
   /* salir de la app como pide LG (tecla Atrás en el inicio) */
   function appExit() {
-    try { if (WEBOS && WEBOS.platformBack) { WEBOS.platformBack(); return; } } catch (e) {}
-    try { if (window.PalmSystem && PalmSystem.platformBack) { PalmSystem.platformBack(); return; } } catch (e2) {}
+    /* window.close() cierra la app de verdad (platformBack solo la mandaba al fondo y quedaba abierta);
+       si la TV no la cierra, se vuelve al menú de LG como antes */
     try { window.close(); } catch (e3) {}
+    setTimeout(function () {
+      try { if (WEBOS && WEBOS.platformBack) { WEBOS.platformBack(); return; } } catch (e) {}
+      try { if (window.PalmSystem && PalmSystem.platformBack) { PalmSystem.platformBack(); } } catch (e2) {}
+    }, 400);
   }
 
   /* ---------- contenido para adultos: siempre oculto ---------- */

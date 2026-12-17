@@ -94,15 +94,18 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0b0d; c
 .liveSide b { display: block; font-size: 1.6rem; color: #fff; margin-bottom: .6rem; }
 
 /* búsqueda */
-#kb { position: absolute; left: 3.2rem; top: 6rem; width: 26rem; }
+#kb { position: absolute; left: 3.2rem; top: 6rem; width: 40rem; }
+#srI { display: block; width: 40rem; height: 3.4rem; font-size: 1.4rem; padding: 0 1.1rem; color: #fff; background: #1e1e24; border: .18rem solid #33333c; border-radius: .4rem; outline: none; font-family: inherit; }
+#srI.f, #srI:focus { border-color: #fff; background: #2a2a32; }
+#kbH { font-size: .95rem; color: #888; margin-top: .6rem; }
 #kbIn { height: 3.2rem; line-height: 3.2rem; font-size: 1.4rem; padding: 0 1rem; background: #1e1e24; border-radius: .35rem; margin-bottom: 1rem; color: #fff; }
 #kbIn.ph { color: #777; }
 .k { display: inline-block; width: 3.4rem; height: 2.9rem; line-height: 2.9rem; text-align: center; font-size: 1.2rem; margin: 0 .3rem .3rem 0;
   background: #1e1e24; border-radius: .3rem; color: #ddd; }
 .k.wd { width: 7.1rem; font-size: 1rem; }
 .k.f { background: #fff; color: #000; font-weight: 700; }
-#srch .grid { left: 31.5rem; top: 8.6rem; }
-#srch .gridH, #srch .empty { left: 31.5rem; }
+#srch .grid { left: 3.2rem; top: 13.2rem; }
+#srch .gridH, #srch .empty { left: 3.2rem; top: 11rem; }
 
 /* ajustes */
 .setL { position: absolute; left: 3.2rem; top: 6.5rem; width: 50rem; }

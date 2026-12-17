@@ -342,57 +342,52 @@
     key: function (k) { return this.g.key(k) === 'up' ? 'up' : ''; }
   };
 
-  /* ---------- Buscar (teclado propio en pantalla) ---------- */
-  var SR = { q: '', zone: 'kb', kf: 0, keys: [], t: 0, all: null };
+  /* ---------- Buscar (con el teclado de LG: campo de texto que al pulsar OK abre el teclado de la TV) ---------- */
+  var SR = { q: '', zone: 'inp', t: 0, all: null };
   VIEWS.search = {
     el: function () { return $('vSearch'); },
     build: function () {
       var v = $('vSearch');
-      v.innerHTML = '<div id="kb"><div id="kbIn" class="ph">Escribe un título</div><div id="kbK"></div></div><div id="srch"><div class="grid"></div><div class="gridH"></div><div class="empty hide"></div></div>';
-      var ks = 'abcdefghijklmnñopqrstuvwxyz1234567890'.split(''), box = $('kbK');
-      ks.push('␣'); ks.push('⌫'); ks.push('Borrar');
-      SR.keys = [];
-      for (var i = 0; i < ks.length; i++) {
-        (function (i) {
-          var e = el('div', 'k' + (ks[i] === 'Borrar' ? ' wd' : ''), ks[i] === '␣' ? 'Espacio' : esc(ks[i]));
-          if (ks[i] === '␣') { e.className = 'k wd'; }
-          pointable(e, function () { SR.zone = 'kb'; SR.kf = i; srPaint(); }, function () { srPress(ks[i]); });
-          e._k = ks[i]; box.appendChild(e); SR.keys.push(e);
-        }(i));
-      }
+      v.innerHTML = '<div id="kb"><input id="srI" type="text" placeholder="Escribe un título" autocomplete="off" autocorrect="off" spellcheck="false"><div id="kbH">Pulsa OK para abrir el teclado de la TV</div></div>' +
+        '<div id="srch"><div class="grid"></div><div class="gridH"></div><div class="empty hide"></div></div>';
+      var inp = $('srI'); SR.inp = inp;
+      inp.onmouseover = function () { SR.zone = 'inp'; MAIN.zone = 'view'; srPaint(); };
+      inp.addEventListener('input', function () { SR.q = inp.value.slice(0, 40); clearTimeout(SR.t); SR.t = setTimeout(srRun, 600); }, false);
+      inp.addEventListener('keydown', function (e) {
+        var k = e.keyCode;
+        /* con el teclado de LG abierto, OK/Listo busca y Atrás/arriba/abajo lo cierran (las flechas izq/der mueven el cursor) */
+        if (k === KEY.OK || k === KEY.U || k === KEY.D || k === KEY.BACK || k === KEY.ESC) {
+          e.preventDefault(); e.stopPropagation(); try { inp.blur(); } catch (x) {}
+          SR.q = inp.value.slice(0, 40); clearTimeout(SR.t); srRun();
+          if (k === KEY.D && SR.grid.list.length) { SR.zone = 'res'; }
+          srPaint();
+        }
+      }, false);
+      inp.addEventListener('blur', function () { srPaint(); }, false);
       SR.grid = new Grid(v.querySelector('#srch .grid'), function (it) { openItem(it); });
       SR.grid.onPtr = function () { SR.zone = 'res'; srPaint(); };
       SR.h = v.querySelector('#srch .gridH'); SR.empty = v.querySelector('#srch .empty');
       SR.h.innerHTML = 'Busca películas, series y canales de tu lista.';
     },
     show: function () { if (SR.grid) { SR.grid.metrics(); } },
-    blur: function () { SR.active = false; srPaint(); },
+    blur: function () { SR.active = false; try { SR.inp.blur(); } catch (x) {} srPaint(); },
     focusIn: function () { SR.active = true; srPaint(); },
     key: function (k) {
       if (SR.zone === 'res') {
         var g = SR.grid.key(k);
-        if (g === 'left') { SR.zone = 'kb'; srPaint(); } else if (g === 'up') { return 'up'; }
+        if (g === 'up') { SR.zone = 'inp'; srPaint(); }
         return '';
       }
-      var cols = 7, n = SR.keys.length, f = SR.kf;
-      if (k === KEY.L) { if (f % cols > 0) { f--; } }
-      else if (k === KEY.R) { if (f % cols < cols - 1 && f < n - 1) { f++; } else if (SR.grid.list.length) { SR.zone = 'res'; srPaint(); return ''; } }
-      else if (k === KEY.U) { if (f < cols) { return 'up'; } f -= cols; }
-      else if (k === KEY.D) { f = Math.min(n - 1, f + cols); }
-      else if (k === KEY.OK) { srPress(SR.keys[f]._k); return ''; }
-      else if (k >= 48 && k <= 57) { srPress(String(k - 48)); return ''; }
-      else if (k >= 65 && k <= 90) { srPress(String.fromCharCode(k + 32)); return ''; }
-      SR.kf = f; srPaint(); return '';
+      if (k === KEY.U) { return 'up'; }
+      if ((k === KEY.D || k === KEY.R) && SR.grid.list.length) { SR.zone = 'res'; srPaint(); return ''; }
+      if (k === KEY.OK) { try { SR.inp.focus(); } catch (x) {} srPaint(); return ''; }
+      return '';
     }
   };
   function srPaint() {
-    for (var i = 0; i < SR.keys.length; i++) { cls(SR.keys[i], 'f', SR.active !== false && MAIN.zone === 'view' && SR.zone === 'kb' && i === SR.kf); }
+    if (!SR.inp) { return; }
+    cls(SR.inp, 'f', SR.active !== false && MAIN.zone === 'view' && SR.zone === 'inp');
     if (SR.grid) { SR.grid.active = MAIN.zone === 'view' && SR.zone === 'res'; SR.grid.focusPaint(); }
-    var inp = $('kbIn'); inp.innerHTML = SR.q ? esc(SR.q) + '<span style="color:#e50914">|</span>' : 'Escribe un título'; cls(inp, 'ph', !SR.q);
-  }
-  function srPress(ch) {
-    if (ch === '⌫') { SR.q = SR.q.slice(0, -1); } else if (ch === 'Borrar') { SR.q = ''; } else if (ch === '␣') { if (SR.q && SR.q.slice(-1) !== ' ') { SR.q += ' '; } } else if (SR.q.length < 40) { SR.q += ch; }
-    srPaint(); clearTimeout(SR.t); SR.t = setTimeout(srRun, 500);
   }
   function fold(s) { return String(s || '').toLowerCase().replace(/[áàä]/g, 'a').replace(/[éèë]/g, 'e').replace(/[íìï]/g, 'i').replace(/[óòö]/g, 'o').replace(/[úùü]/g, 'u'); }
   function srRun() {
