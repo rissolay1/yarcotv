@@ -1,6 +1,6 @@
 # YarcoTV — documento de traspaso para Claude Code
 
-Última actualización: 16 de diciembre de 2026 · versión publicada: **4.2.0** · versión de fábrica: **4.1.2**
+Última actualización: 16 de diciembre de 2026 · versión publicada: **4.2.0** · versión de fábrica: **4.2.8** (estable)
 
 ---
 
@@ -44,9 +44,9 @@ La meta del usuario es que funcione **igual de fluido que IPTV Smarters Pro** en
    - nunca llamarlo mientras el video carga; solo 2,5 s después de que la imagen avanza;
    - `setSubtitleEnable` está **prohibido** para apps de terceros («Denied method call… category /»);
    - no usar `com.webos.media` para subtítulos.
-10. **Versión de fábrica 4.1.2**:
-    - vive en la rama `fabrica-4.1.2`, que **no se toca nunca** (el proxy bloquea los tags, por eso es una rama);
-    - `FAB_VER` sigue en `'4.1.2'`.
+10. **Versión de fábrica 4.2.8 (estable, desde la 4.2.9)**:
+    - antes era la 4.1.2, que vive en la rama `fabrica-4.1.2` (el proxy bloquea los tags, por eso se usan ramas);
+    - `FAB_VER` = `'4.2.8'`, se baja de la rama `estable-4.2.8` (no se toca nunca). La rama `fabrica-4.1.2` tampoco se toca.
 11. Commits con:
     ```
     git -c user.name="RissoTv" -c user.email="rissolay1@users.noreply.github.com" commit
@@ -249,3 +249,4 @@ La TV ofrece la versión nueva en «Buscar actualizaciones». La rama `fabrica-4
 - 4.2.6 (pedido del usuario): Modo Fluido ELIMINADO (servicio, FFmpeg). webOS 2.0: VOD en photovideo (respaldo mediadiscovery), opción Ajustes › «Reproductor de películas» (v4_vodp: 'tv' por defecto / 'app'). La capa #subBox solo dibuja si PL.sSel != null; subGuard() oculta pistas default del navegador.
 - 4.2.7 (elegido por el usuario: «Servicio liviano»): servicio v10 = corrector de cabecera MKV en 127.0.0.1:9198 (/mkv?u=, /mkvinfo, /ping, /log; luna `proxy` con suscripción). Subtítulos: TrackType 17→33, códec S_→X_, FlagDefault/FlagForced→0. 4K: el SeekHead de cabecera que apuntaba a otro SeekHead pasa a apuntar a los Cues (mismo largo). Solo esWebOS2 + VOD .mkv (fixWanted); respaldo directo en w2Next y fixCheck(). v4_vodp por defecto 'app'. SIN FFmpeg, sin setSubtitleEnable, sin com.webos.media.
 - 4.2.8: servicio v11. Salto por el servicio (/mkv?u=&t=, /sspos) en webOS 2 para .mkv > 4 GB o tras un salto que volvió a 0:00 (store v4_ss_*; ssFallback vigila 12 s tras cada salto). vT()/vD() = minuto/duración de la película (PL.toff si la TV cuenta desde 0). Subtítulos elegidos: svcEmb pide /subs al servicio (lee los bloques del stream). Conexiones abandonadas >60 s se cierran. webOS 3: subGuard y el filtro de subShow solo esWebOS2 (igual que 4.2.1). Espera por el servicio: 60 s antes de w2Next.
+- 4.2.9 (pedido del usuario): FAB_VER = '4.2.8', FAB_URL = rama estable-4.2.8 (no se toca nunca; etiqueta v4.2.8-estable). fabRestore corrige al bajar el app.js de la 4.2.8 su FAB_VER/FAB_URL para que se reconozca como fábrica («En uso»). La rama fabrica-4.1.2 sigue intacta.

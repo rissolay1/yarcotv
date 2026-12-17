@@ -2,7 +2,7 @@
 
 App para televisores LG con webOS (webOS 2 y 3, modelos 2015–2016, y más nuevos) que reproduce tu propia lista IPTV (cuenta Xtream): TV en vivo, películas y series, con un diseño al estilo de las apps de streaming.
 
-Versión actual: **4.2.8** (instalador `instalador/YarcoTV_4.2.8.ipk`)
+Versión actual: **4.2.9** (instalador `instalador/YarcoTV_4.2.9.ipk`)
 
 ## Cómo reproduce
 
@@ -47,13 +47,13 @@ Solo en webOS 2.0 (Chrome 38); webOS 3.0 y más nuevos no cambian.
 - Ficha con temporadas y capítulos; «Continuar» y «Desde el inicio».
 - Reproductor: el primer toque de ◀ ▶ solo muestra la barra; los siguientes adelantan o retroceden y la barra muestra a dónde vas; «Atrás» oculta la barra y luego vuelve a la ficha.
 - Varias listas IPTV (las que ya tenías guardadas siguen ahí). Al agregar una lista, la TV muestra un código QR: con el celular se abre `web/lista.html`, se escriben los datos y llegan a la TV cifrados (pasan por ntfy.sh con un canal de nombre al azar; la clave solo está en el QR).
-- **Versión de fábrica (4.1.2):** en Ajustes → «Versión de fábrica» se puede volver a la 4.1.2 si una actualización futura falla. La TV guarda una copia completa al usarla por primera vez y, si no la tiene, la baja de la rama `fabrica-4.1.2` de este repositorio, que no se toca nunca. Las listas, «Mi lista» y lo visto se conservan. Si después se instala otro `.ipk` desde la PC, manda ese `.ipk`.
+- **Versión de fábrica (4.2.8, la estable):** desde la 4.2.9, Ajustes → «Versión de fábrica» vuelve a la 4.2.8, que vive en la rama `estable-4.2.8` (etiqueta `v4.2.8-estable`) y no se toca nunca. Se descarga una vez y queda guardada en la TV; tus listas, «Mi lista» y «Continuar viendo» se conservan. Instalar otro `.ipk` desde la PC vuelve a la versión del `.ipk`. La rama `fabrica-4.1.2` sigue en GitHub sin cambios.
 - Control remoto normal y puntero del Magic Remote.
 - El contenido para adultos está siempre oculto.
 
 ## Instalar
 
-1. Descarga `instalador/YarcoTV_4.2.8.ipk` e instálalo en modo desarrollador (webOS Dev Manager o `ares-install`).
+1. Descarga `instalador/YarcoTV_4.2.9.ipk` e instálalo en modo desarrollador (webOS Dev Manager o `ares-install`).
 2. Si ya tienes una versión 3.x, la app ofrece la 4.0 sola al abrirla («Instalar ahora»).
 
 La app no trae ninguna cuenta ni lista: cada usuario usa la suya.

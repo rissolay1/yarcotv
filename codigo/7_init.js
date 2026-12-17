@@ -165,7 +165,12 @@
     (function next() {
       if (i >= FAB_FILES.length) { if (pkg['app.js'] && pkg['app.js'].length > 2000) { fabUse(pkg); } else { toast('La descarga llegó incompleta. Intenta otra vez.'); } return; }
       var f = FAB_FILES[i++];
-      http(FAB_URL + f, 45000, function (t) { pkg[f] = t; next(); }, function () { toast('No se pudo descargar la versión de fábrica. Revisa el internet de la TV.'); });
+      http(FAB_URL + f, 45000, function (t) {
+        /* la copia de la 4.2.8 se publicó antes de ser «de fábrica»: se le avisa que ella es la de fábrica
+           (así su menú dice «En uso» y no ofrece volver a otra). El resto del archivo queda igual */
+        if (f === 'app.js') { t = t.replace("var FAB_VER = '4.1.2';", "var FAB_VER = '" + FAB_VER + "';").replace("/yarcotv/fabrica-' + FAB_VER", "/yarcotv/estable-' + FAB_VER"); }
+        pkg[f] = t; next();
+      }, function () { toast('No se pudo descargar la versión de fábrica. Revisa el internet de la TV.'); });
     }());
   }
   function fabMenu() {
