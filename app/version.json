@@ -1,5 +1,5 @@
 {
   "version": "1.0.0",
-  "latest": "4.2.9",
-  "notas": "La versión de fábrica ahora es la 4.2.8 (la estable). En Ajustes → «Versión de fábrica» puedes volver a ella cuando quieras, sin PC. Tus listas y «Continuar viendo» se conservan."
+  "latest": "4.2.10",
+  "notas": "webOS 2.0, películas 4K pesadas (Clayface, The Equalizer 3): al adelantar ya no se reinicia y la barra muestra el minuto correcto mientras carga. Si el proveedor está lento, la app espera mientras lleguen datos y, si no llega nada, reintenta desde el mismo minuto. Instala el .ipk para tener el servicio nuevo."
 }

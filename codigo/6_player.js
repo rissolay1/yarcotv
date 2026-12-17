@@ -230,14 +230,14 @@
       /* webOS 2: arranque directo, sin consultas previas: la dirección tal cual, sin type (salvo el intento con mediaOption) */
       PL.w2final = PL.w2url;
       PL.fixOn = !alt.typed && !alt.noFix && FIX.ok && fixWanted(PL.w2url);
-      PL.toff = 0; PL.ssAt = 0;
+      PL.toff = 0; PL.ssAt = 0; PL.ssRebase = false; PL.ssCap = false; PL.ssSent = -1; PL.ssFlowAt = 0; PL.ssStat = false; PL.ssPollAt = 0; PL.lastBE = 0;
       if (PL.fixOn && PL.ssOn && PL.seekTo > 1) {
         /* empieza en el minuto pedido: se pregunta al servicio el punto exacto y se abre desde ahí */
         var want = PL.seekTo;
         fixGet('/sspos?u=' + encodeURIComponent(PL.w2url) + '&t=' + Math.floor(want), 60000, function (sp) {
           if (!PL || PL.seq !== seq || V !== v) { return; }
-          if (!sp || !sp.ok) { PL.ssOn = false; vidSource(v, fixUrl(PL.w2url), 'none'); vPlay(); return; }   /* sin índice: como siempre */
-          PL.ssAt = sp.at || 0; PL.seekDone = true;
+          if (!sp || !sp.ok) { w2Next('sin punto de salto'); return; }   /* se reintenta desde el mismo punto (nunca desde 0:00) */
+          PL.ssAt = sp.at || 0; PL.seekDone = true; PL.ssRebase = !!sp.rebase; PL.ssCap = !!sp.cap;
           vidSource(v, fixUrl(PL.w2url) + '&t=' + Math.floor(want), 'none'); vPlay();
         });
         return;
@@ -292,6 +292,16 @@
   /* anota cómo terminó el intento actual y pasa al siguiente; devuelve false si no quedan */
   function w2Next(why, skipSame) {
     var a = PL.w2att || {}, nx;
+    /* salto por el servicio que no llegó: se reintenta desde el mismo punto. Nunca se pasa al video directo,
+       que en estos archivos empieza en 0:00 */
+    if (PL.fixOn && !PL.started && PL.ssOn && PL.seekTo > 1) {
+      PL.w2log.push('salto por el servicio ✗ ' + why);
+      if ((PL.ssTry || 0) < 2) { PL.ssTry = (PL.ssTry || 0) + 1; plOpen(PL.ui, PL.seekTo); spin(true, 'Reintentando desde ' + clock(PL.seekTo) + '…'); return true; }
+      var at = PL.seekTo; PL.ssTry = 0; clearInterval(PL.wd); destruirReproductor(); spin(false);
+      msg('No se pudo adelantar', 'El proveedor no envió el video desde ' + clock(at) + '. Tu punto quedó guardado en «Continuar viendo». Puede ser que el proveedor esté lento en este momento.',
+        [{ t: 'Reintentar', ok: function () { PL.stalls = 0; plOpen(PL.ui, at); } }, { t: 'Volver', ok: plExit }]);
+      return true;
+    }
     if (PL.fixOn && !PL.started) {
       PL.fixOn = false; PL.w2log.push('servicio ✗ ' + why);
       spin(true, 'Probando otra forma de abrir el video…');
@@ -323,6 +333,17 @@
       code === 4 ? 'Error 4: formato no reconocido por esta TV' :
       code === 1 ? 'Error 1: la carga se interrumpió' : 'la TV no dio un código de error';
   }
+  /* webOS 2 por el servicio: ¿siguen llegando datos del proveedor? (cada 5 s; PL.ssFlowAt = última vez que llegaron) */
+  function flowPoll(seq, t) {
+    if (t - PL.ssPollAt < 5000) { return; }
+    PL.ssPollAt = t;
+    fixGet('/ssstat?u=' + encodeURIComponent(PL.w2url), 4000, function (r) {
+      if (!PL || PL.seq !== seq || !r || !r.ok) { return; }
+      if (r.sent > PL.ssSent) { if (PL.ssSent >= 0) { PL.ssFlowAt = now(); } PL.ssSent = r.sent; }
+      PL.ssStat = true; if (!PL.ssFlowAt) { PL.ssFlowAt = now(); }
+    });
+  }
+  function bufEnd() { try { var b = V && V.buffered; return b && b.length ? b.end(b.length - 1) : 0; } catch (e) { return 0; } }
   /* segundos ya cargados por delante del punto actual */
   function bufAhead() {
     if (!V) { return 0; }
@@ -330,7 +351,10 @@
     return 0;
   }
   /* minuto y duración de la película. Fuera del salto por el servicio (webOS 2) es lo mismo que el <video> */
-  function vT() { return (V ? V.currentTime || 0 : 0) + (PL && PL.toff || 0); }
+  function vT() {
+    if (esWebOS2 && PL && PL.ssOn && !PL.started && PL.seekTo > 0) { return PL.seekTo; }   /* salto por el servicio cargando: el punto pedido */
+    return (V ? V.currentTime || 0 : 0) + (PL && PL.toff || 0);
+  }
   function vD() { if (PL && PL.ssOn && PL.fi && PL.fi.dur) { return PL.fi.dur; } return V && V.duration && isFinite(V.duration) ? V.duration : 0; }
   function vPlay() { if (!V) { return; } try { var p = V.play(); if (p && p['catch']) { p['catch'](function () {}); } } catch (e) {} }
   function spin(on, txt) { cls($('plSpin'), 'hide', !on); if (txt != null) { $('plSpinTx').innerHTML = esc(txt); } }
@@ -394,6 +418,10 @@
     var t = now(), c = V.currentTime || 0;
     if (!PL.started) {
       var el2 = t - PL.openAt;
+      /* salto por el servicio con proveedor lento: mientras sigan llegando datos se espera (hasta 4 min) en vez de
+         cortar y volver a pedir, que haría perder lo ya descargado */
+      var ssW = esWebOS2 && PL.fixOn && PL.ssAt > 0, flowing = ssW && PL.ssStat && t - PL.ssFlowAt < 20000 && el2 < 240000;
+      if (ssW && el2 > 10000) { flowPoll(seq, t); }
       if (V.paused && !PL.userPause && !PL.w2wait && V.readyState >= 2 && el2 > 1500) { vPlay(); }
       if (!V.paused && V.readyState >= 2) {
         if (PL.c0 < 0) { PL.c0 = c; }
@@ -405,10 +433,12 @@
         var fu = PL.w2final || PL.w2url || '';
         /* certificado que la TV no acepta: el <video> se cuelga sin error. 4 s desde que se abrió */
         if (/^https:\/\//i.test(fu) && t - PL.openAt0 > 4000) { PL.w2httpsDead = true; if (w2Next('https sin respuesta en 4 s', true)) { return; } }
-        else if (el2 > (PL.fixOn ? 60000 : 10000)) { if (w2Next('sin respuesta en ' + (PL.fixOn ? 60 : 10) + ' s')) { return; } }   /* proveedor lento: 10 s antes de cambiar (por el servicio, 60 s: las 4K tardan en responder) */
+        else if (el2 > (PL.fixOn ? 60000 : 10000) && !flowing) { if (w2Next('sin respuesta en ' + (PL.fixOn ? 60 : 10) + ' s')) { return; } }   /* proveedor lento: 10 s antes de cambiar (por el servicio, 60 s: las 4K tardan en responder) */
       }
-      if (el2 > 8000) { spin(true, (PL.live ? 'El canal' : 'El proveedor') + ' está tardando en responder… ' + Math.round(el2 / 1000) + ' s'); }
+      if (el2 > 8000) { spin(true, (PL.live ? 'El canal' : 'El proveedor') + ' está tardando en responder… ' + Math.round(el2 / 1000) + ' s' + (ssW && PL.ssSent > 0 ? ' · ' + (PL.ssSent / 1048576).toFixed(1) + ' MB recibidos' : '')); }
       var lim = PL.live ? 20000 : 75000;
+      if (ssW && el2 > lim && !flowing) { if (w2Next('sin imagen en ' + Math.round(el2 / 1000) + ' s')) { return; } }
+      if (ssW) { return; }
       if (el2 > lim) { openFailed((esWebOS2 && PL.w2code ? w2Diag(PL.w2code) + '; ' : '') + (PL.gotMeta ? 'la TV recibió el video pero la imagen no empezó' : 'el proveedor no envió el video en ' + Math.round(el2 / 1000) + ' s')); }
       return;
     }
@@ -432,6 +462,9 @@
     }
     if (!V.paused && !PL.userPause) {
       if (c !== PL.lastC) { PL.lastC = c; PL.lastAt = t; if (PL.stalls && t - PL.okAt > 120000) { PL.stalls = 0; } }
+      /* webOS 2 por el servicio, trabado: mientras sigan llegando datos se espera (en 4K cada bloque pesa varios MB y con
+         un proveedor lento tarda en completarse); se reabre solo si pasan 30 s sin recibir nada */
+      else if (esWebOS2 && PL.fixOn && !PL.live && (flowPoll(seq, t), PL.ssStat)) { if (t - PL.ssFlowAt > 30000 && t - PL.lastAt > 25000) { reopen('sin datos del proveedor'); return; } }
       else if (t - PL.lastAt > (PL.live ? 15000 : 25000)) { reopen('sin avance'); return; }
       /* webOS 2: video por el servicio trabado 8 s sin nada cargado: si el servicio ya no responde, se sigue directo */
       else if (PL.fixOn && t - PL.lastAt > 8000 && bufAhead() < 0.5 && !PL.fixPing) { fixCheck(seq); }
@@ -440,8 +473,9 @@
   }
   function started() {
     subGuard();
-    if (PL.ssAt > 0) { PL.toff = (V.currentTime || 0) < PL.ssAt / 2 ? PL.ssAt : 0; }
-    PL.started = true; PL.lastC = V.currentTime; PL.lastAt = now(); PL.okAt = now();
+    if (PL.ssAt > 0) { PL.toff = PL.ssRebase || (V.currentTime || 0) < PL.ssAt / 2 ? PL.ssAt : 0; }
+    if (esWebOS2 && PL.fixOn && !PL.fi && !PL.live) { fiLater(PL); }
+    PL.started = true; PL.ssTry = 0; PL.lastC = V.currentTime; PL.lastAt = now(); PL.okAt = now();
     spin(false); hudPaint(); hudLater();
     if (PL.subX && PL.subX.how === 'ext') { subUse(PL.subX.k); }
     if (PL.subX && PL.subX.how === 'emb') { subEmb(PL.subX, true); }
@@ -545,6 +579,7 @@
       [{ t: 'Reintentar', ok: function () { PL.stalls = 0; plOpen(PL.live ? 0 : 0, PL.resumeAt || PL.seekTo || 0); } }, { t: 'Volver', ok: plExit }]);
   }
   function reopen(why) {
+    if (PL) { PL.reLog = (PL.reLog || []).concat([why + ' en ' + clock(vT())]).slice(-5); }
     if (!PL) { return; }
     PL.stalls++;
     var at = PL.live ? 0 : (V ? vT() : 0) || PL.seekTo;
@@ -555,6 +590,7 @@
   function plEnded(force) {
     if (!PL || PL.live) { return; }
     var dl = vD() ? vD() - vT() : 0;
+    if (esWebOS2 && PL.ssOn && PL.ssCap && PL.fixOn && dl > 30 && V && V.ended) { PL.endSusp = 0; ssJump(vT()); return; }
     if (!force && (PL.isSeeking || PL.seeking || PL.acc || dl > 4)) { PL.endSusp = now(); return; }   /* fin falso (salto en curso o lejos del final) */
     PL.endSusp = 0;
     histSave(PL.it, vD() || V.duration || 0, vD() || V.duration || 0);
@@ -617,6 +653,7 @@
     var d = vD(), c = curT(), p = d ? Math.min(100, c * 100 / d) : 0;
     $('barF').style.width = p + '%'; $('barK').style.left = p + '%';
     var b = 0; try { if (V.buffered && V.buffered.length) { b = V.buffered.end(V.buffered.length - 1); } } catch (e) {}
+    if (b) { b += PL.toff || 0; }
     $('barB').style.width = (d ? Math.min(100, b * 100 / d) : 0) + '%';
     $('hudT1').innerHTML = clock(c); $('hudT2').innerHTML = d ? '-' + clock(d - c) : '';
     var tip = $('barTip'); cls(tip, 'on', !!PL.acc); if (PL.acc) { tip.innerHTML = (PL.acc > 0 ? '+' : '−') + clock(Math.abs(PL.acc)); tip.style.left = p + '%'; }
@@ -694,9 +731,16 @@
     ssJump(goal);
     return true;
   }
+  function fiLater(pl0) {
+    if (pl0.fiAsk) { return; } pl0.fiAsk = true;
+    fixGet('/mkvinfo?u=' + encodeURIComponent(pl0.urls[0]), 60000, function (fi) {
+      if (PL !== pl0 || !fi || !fi.ok) { return; }
+      PL.fi = fi; if (!PL.ssOn) { PL.ssOn = ssWanted(); }
+    });
+  }
   function ssJump(s) {
     var d = vD(); if (d) { s = Math.min(s, Math.max(0, d - 5)); } s = Math.max(0, s);
-    PL.acc = 0; PL.stalls = 0;
+    PL.acc = 0; PL.stalls = 0; PL.ssTry = 0;
     histSave(PL.it, s, d || 0);   /* «Continuar viendo» queda en el punto nuevo aunque se salga antes de que cargue */
     plOpen(PL.ui, s);
     spin(true, 'Buscando el punto…');

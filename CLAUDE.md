@@ -1,6 +1,6 @@
 # YarcoTV — documento de traspaso para Claude Code
 
-Última actualización: 16 de diciembre de 2026 · versión publicada: **4.2.0** · versión de fábrica: **4.2.8** (estable)
+Última actualización: 16 de diciembre de 2026 · versión publicada: **4.2.10** · versión de fábrica: **4.2.8** (estable)
 
 ---
 
@@ -250,3 +250,4 @@ La TV ofrece la versión nueva en «Buscar actualizaciones». La rama `fabrica-4
 - 4.2.7 (elegido por el usuario: «Servicio liviano»): servicio v10 = corrector de cabecera MKV en 127.0.0.1:9198 (/mkv?u=, /mkvinfo, /ping, /log; luna `proxy` con suscripción). Subtítulos: TrackType 17→33, códec S_→X_, FlagDefault/FlagForced→0. 4K: el SeekHead de cabecera que apuntaba a otro SeekHead pasa a apuntar a los Cues (mismo largo). Solo esWebOS2 + VOD .mkv (fixWanted); respaldo directo en w2Next y fixCheck(). v4_vodp por defecto 'app'. SIN FFmpeg, sin setSubtitleEnable, sin com.webos.media.
 - 4.2.8: servicio v11. Salto por el servicio (/mkv?u=&t=, /sspos) en webOS 2 para .mkv > 4 GB o tras un salto que volvió a 0:00 (store v4_ss_*; ssFallback vigila 12 s tras cada salto). vT()/vD() = minuto/duración de la película (PL.toff si la TV cuenta desde 0). Subtítulos elegidos: svcEmb pide /subs al servicio (lee los bloques del stream). Conexiones abandonadas >60 s se cierran. webOS 3: subGuard y el filtro de subShow solo esWebOS2 (igual que 4.2.1). Espera por el servicio: 60 s antes de w2Next.
 - 4.2.9 (pedido del usuario): FAB_VER = '4.2.8', FAB_URL = rama estable-4.2.8 (no se toca nunca; etiqueta v4.2.8-estable). fabRestore corrige al bajar el app.js de la 4.2.8 su FAB_VER/FAB_URL para que se reconozca como fábrica («En uso»). La rama fabrica-4.1.2 sigue intacta.
+- 4.2.10: servicio v12 (TsFix: Cluster Timestamp − inicio del bloque; Duration = lo que queda; SS_CAP 4,2 GB; /ssstat = bytes enviados por video). App: vT() = seekTo mientras carga el salto; toff = ssAt con sp.rebase; w2Next en salto por el servicio reintenta 2 veces y luego aviso «No se pudo adelantar» (nunca directo desde 0:00); sspos fallido también reintenta; flowPoll: espera mientras lleguen datos (abrir: hasta 4 min; reproducción: reabre tras 30 s sin datos); plEnded con ssCap sigue con ssJump; fiLater. PL.reLog guarda motivos de reapertura. Medido el 2026-12-16: proveedor de la lista 1 entre 0,15 y 1,5 MB/s con cortes; Clayface pide ~1,07 MB/s.
