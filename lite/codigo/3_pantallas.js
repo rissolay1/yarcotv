@@ -414,9 +414,14 @@
       o.push({ t: 'Buscar actualización (versión ' + VERSION + ')', ok: function () { checkUpdate(true); } });
       o.push({ t: 'Salir de la app', ok: askExit });
       g.set(o, g.f);
-      $('stI').innerHTML = 'YarcoTV Lite ' + VERSION + ' · hecha solo para LG webOS 2.0' + (uinfo && uinfo.exp_date ? '<br>La lista vence el ' + new Date(+uinfo.exp_date * 1000).toLocaleDateString() : '') +
-        (uinfo && uinfo.max_connections ? '<br>Conexiones de la cuenta: ' + esc(uinfo.active_cons || 0) + ' en uso de ' + esc(uinfo.max_connections) : '');
+      stInfo();
+      /* las conexiones en uso cambian todo el tiempo: se le pregunta a la lista cada vez que se abre Ajustes */
+      if (acct && !v.asked) { v.asked = true; httpJson(api(''), 8000, function (d) { if (d && d.user_info) { uinfo = d.user_info; if ($('stI')) { stInfo(); } } }, function () {}); }
     };
+    function stInfo() {
+      $('stI').innerHTML = 'YarcoTV Lite ' + VERSION + ' · hecha solo para LG webOS 2.0' + (uinfo && uinfo.exp_date ? '<br>La lista vence el ' + new Date(+uinfo.exp_date * 1000).toLocaleDateString() : '') +
+        (uinfo && uinfo.max_connections ? '<br>Conexiones de la cuenta: ' + esc(uinfo.active_cons || 0) + ' en uso de ' + esc(uinfo.max_connections) + ' (ahora)' : '');
+    }
     v.canEnter = function () { return true; };
     v.focus = function (on) { g.focus(on); };
     v.key = function (k) { return g.key(k) === 'L' ? 'L' : ''; };
