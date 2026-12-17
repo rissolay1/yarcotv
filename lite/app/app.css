@@ -132,6 +132,8 @@ b { font-weight: 700; }
 #spin { display: none; position: absolute; left: 0; top: 440px; width: 1920px; text-align: center; }
 #spinC { width: 96px; height: 96px; margin: 0 auto; border: 7px solid rgba(229,9,20,.18); border-top-color: #e50914; border-right-color: #e50914; border-radius: 50%; -webkit-animation: rot 1s linear infinite; }
 @-webkit-keyframes rot { to { -webkit-transform: rotate(360deg); } }
+#spinW { position: relative; width: 110px; height: 110px; margin: 0 auto; }
+#spinP { position: absolute; left: 0; top: 0; width: 110px; height: 110px; line-height: 110px; text-align: center; font-size: 26px; font-weight: 700; color: #fff; text-shadow: 0 0 4px #000; }
 #spinT { margin-top: 26px; font-size: 30px; color: #ddd; text-shadow: 0 0 5px #000; }
 #perr { display: none; position: absolute; left: 460px; top: 330px; width: 1000px; padding: 50px 60px; background: rgba(20,20,26,.96); border-radius: 14px; }
 #peT { font-size: 42px; font-weight: 700; margin-bottom: 18px; }

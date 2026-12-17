@@ -131,7 +131,7 @@
     lgParse();
     var a = { host: normHost($('lgH').value), user: clean($('lgU').value), pass: clean($('lgP').value) };
     if (!a.host || !a.user || !a.pass) { $('lgMsg').innerHTML = 'Completa servidor, usuario y contraseña, o usa el código QR con tu celular.'; return; }
-    $('lgMsg').innerHTML = 'Conectando…';
+    $('lgMsg').innerHTML = 'Conectando...';
     login(a, function () { MAIN.reset(); showScreen(MAIN); }, function (e) { $('lgMsg').innerHTML = esc(e); });
   }
   LOGIN.key = function (k) {
@@ -155,15 +155,15 @@
     qrStop();
     var box = $('lgQr'); if (!box || typeof RTQR === 'undefined') { if (box) { box.style.display = 'none'; } return; }
     var st = $('lgQrS');
-    st.innerHTML = 'Preparando…';
+    st.innerHTML = 'Preparando...';
     if (typeof PalmServiceBridge === 'undefined' && !window.LT_LINK) { st.innerHTML = 'El código QR solo funciona en la TV.'; return; }
     function msg(r) {
       if (!LOGIN.el || !$('lgQrS')) { return; }
       if (!r || r.returnValue === false) { $('lgQrS').innerHTML = 'No se pudo preparar el código: ' + esc((r && r.errorText) || 'el servicio de la app no respondió') + '. Escribe los datos con el control.'; return; }
-      if (r.url) { try { qrDraw($('lgQrC'), r.url); } catch (e) {} $('lgQrU').innerHTML = esc(r.url); $('lgQrS').innerHTML = 'Esperando los datos del celular…'; }
+      if (r.url) { try { qrDraw($('lgQrC'), r.url); } catch (e) {} $('lgQrU').innerHTML = esc(r.url); $('lgQrS').innerHTML = 'Esperando los datos del celular...'; }
       else if (r.ip === '') { $('lgQrS').innerHTML = 'La TV no tiene conexión de red.'; }
       if (r.data && r.data.host && r.data.user && r.data.pass) {
-        $('lgQrS').innerHTML = 'Datos recibidos. Conectando…';
+        $('lgQrS').innerHTML = 'Datos recibidos. Conectando...';
         $('lgH').value = r.data.host; $('lgU').value = r.data.user; $('lgP').value = r.data.pass; lgGo();
       }
     }
@@ -344,7 +344,7 @@
     var gl = new Grid($('cl' + kind), 1, 12, rowCard), gg = new Grid($('cg' + kind), 7, 3, posterCard);
     v.zone = 'cats';
     function loadCat(c) {
-      $('ch' + kind).innerHTML = esc(c.name); $('ce' + kind).innerHTML = 'Cargando…'; gg.set([]); want = c.id;
+      $('ch' + kind).innerHTML = esc(c.name); $('ce' + kind).innerHTML = 'Cargando...'; gg.set([]); want = c.id;
       items(kind, c.id, function (e, list) {
         if (want !== c.id) { return; }
         for (var i = 0; i < list.length; i++) { list[i]._prog = kind === 'movie' ? progOf(list[i]) : 0; }
@@ -356,7 +356,7 @@
     gl.onOk = function (c) { if (want !== c.id) { loadCat(c); } if (gg.list.length) { v.zone = 'grid'; v.focus(true); } };
     gg.onHover = function () { v.zone = 'grid'; MAIN.zone = 'view'; navPaint(); };
     gg.onOk = function (it) { openItem(it); };
-    $('ce' + kind).innerHTML = 'Cargando categorías…';
+    $('ce' + kind).innerHTML = 'Cargando categorías...';
     cats(kind, function (e, cl) {
       if (e && !cl.length) { $('ce' + kind).innerHTML = 'No se pudieron cargar las categorías (' + esc(e) + ').'; return; }
       gl.set(cl); if (cl.length) { loadCat(cl[0]); } else { $('ce' + kind).innerHTML = 'No hay categorías.'; }
@@ -381,7 +381,7 @@
     var gl = new Grid($('lvC'), 1, 12, rowCard), gc = new Grid($('lvL'), 1, 11, chanCard);
     v.zone = 'cats';
     function loadCat(c) {
-      $('lvH').innerHTML = esc(c.name); $('lvE').innerHTML = 'Cargando…'; gc.set([]); want = c.id;
+      $('lvH').innerHTML = esc(c.name); $('lvE').innerHTML = 'Cargando...'; gc.set([]); want = c.id;
       items('live', c.id, function (e, list) {
         if (want !== c.id) { return; }
         $('lvE').innerHTML = e ? 'No se pudo cargar (' + esc(e) + ').' : (!list.length ? 'No hay canales.' : '');
@@ -392,7 +392,7 @@
     gl.onOk = function (c) { if (want !== c.id) { loadCat(c); } if (gc.list.length) { v.zone = 'ch'; v.focus(true); } };
     gc.onHover = function () { v.zone = 'ch'; MAIN.zone = 'view'; navPaint(); };
     gc.onOk = function (ch, i) { playLive(ch, gc.list, i); };
-    $('lvE').innerHTML = 'Cargando categorías…';
+    $('lvE').innerHTML = 'Cargando categorías...';
     cats('live', function (e, cl) {
       if (e && !cl.length) { $('lvE').innerHTML = 'No se pudieron cargar las categorías (' + esc(e) + ').'; return; }
       gl.set(cl); if (cl.length) { loadCat(cl[0]); }
@@ -419,7 +419,7 @@
     function run() {
       var q = fold(clean(inp.value)), my = ++gen;
       if (q.length < 2) { $('srH').innerHTML = ''; $('srE').innerHTML = 'Escribe al menos 2 letras.'; gg.set([]); return; }
-      $('srE').innerHTML = 'Buscando… (la primera búsqueda tarda un poco más)'; $('srH').innerHTML = '';
+      $('srE').innerHTML = 'Buscando... (la primera búsqueda tarda un poco más)'; $('srH').innerHTML = '';
       var kinds = ['movie', 'series', 'live'], out = [], left = kinds.length, words = q.split(' ');
       function match(n) { n = fold(n); for (var w = 0; w < words.length; w++) { if (n.indexOf(words[w]) < 0) { return false; } } return true; }
       for (var i = 0; i < kinds.length; i++) {
@@ -509,7 +509,7 @@
     return v;
   };
   function switchAcct(a) {
-    toast('Conectando con ' + acctLabel(a) + '…');
+    toast('Conectando con ' + acctLabel(a) + '...');
     login(a, function () { MAIN.reset(); $('view').innerHTML = ''; showScreen(MAIN); toast('Lista cambiada.'); }, function (e) { toast(e, 6000); });
   }
   function removeAcct() {
@@ -525,7 +525,7 @@
   DET.enter = function (it) {
     if (it) { DET.it = it; DET.zone = 'btns'; DET.bf = 0; DET.info = null; DET.sf = 0; DET.sfSet = false; DET.eg = null; }
     it = DET.it;
-    DET.el.innerHTML = '<div id="dBg"></div><div id="dSh"></div><div id="dPo" style="' + bgUrl(small(it.img, 'w342')) + '"></div><div id="dIn"><div id="dT">' + esc(it.name) + '</div><div id="dM"></div><div id="dP">Cargando…</div>' +
+    DET.el.innerHTML = '<div id="dBg"></div><div id="dSh"></div><div id="dPo" style="' + bgUrl(small(it.img, 'w342')) + '"></div><div id="dIn"><div id="dT">' + esc(it.name) + '</div><div id="dM"></div><div id="dP">Cargando...</div>' +
       '<div id="dB"></div><div id="dS"></div><div id="dE"></div></div>';
     var go = function (inf) { if (DET.it !== it) { return; } DET.info = inf; detPaint(); };
     if (DET.info) { detPaint(); } else if (it.k === 'series') { seriesInfo(it, go); } else { vodInfo(it, go); }
