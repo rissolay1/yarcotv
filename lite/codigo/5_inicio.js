@@ -74,6 +74,6 @@
     setTimeout(function () { checkUpdate(false); }, 8000);
   }
   window.YarcoLite = { version: VERSION };
-  if (window.LT_TEST) { window.LT = { PL: function () { return PL; }, V: function () { return V; }, key: function (k) { onKey({ keyCode: KEY[k] || k, preventDefault: function () {}, target: {} }); }, SVC: SVC, playVod: playVod, cur: cur, dur: dur, QRS: function () { return QRS; } }; }
+  if (window.LT_TEST) { window.LT = { PL: function () { return PL; }, V: function () { return V; }, key: function (k) { onKey({ keyCode: KEY[k] || k, preventDefault: function () {}, target: {} }); }, SVC: SVC, playVod: playVod, seriesInfo: seriesInfo, cur: cur, dur: dur, QRS: function () { return QRS; } }; }
   init();
 }());

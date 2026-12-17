@@ -146,7 +146,7 @@ function mkvInfo(u, ua, cb, headSrc) {
   if (I && I.ready) { cb(I); return; }
   if (I) { I.wait.push(cb); return; }
   I = INFO[u] = { ready: false, wait: [cb], patches: [], subs: 0, cues: '', size: 0, scale: 1000000, dur: 0, segData: 0, segSize: null, head: null, heads: [], cuesAbs: null, stracks: {}, sub: {}, subN: 0, tlist: [] };
-  INFO_N.push(u); if (INFO_N.length > 30) { delete INFO[INFO_N.shift()]; }
+  INFO_N.push(u); if (INFO_N.length > 6) { delete INFO[INFO_N.shift()]; }
   function done(why) {
     I.ready = true; I.why = why || '';
     logAdd('cabecera ' + safeUrl(u) + ': ' + I.subs + ' subtítulos ocultos al chip, índice de saltos ' + (I.cues || 'sin cambios') + (why ? ' (' + why + ')' : ''));
@@ -160,7 +160,11 @@ function mkvInfo(u, ua, cb, headSrc) {
       return;
     }
     try {
-      var e = el(b, 0); if (!e || e.id !== 0x1A45DFA3) { I.mkv = false; done('no es MKV'); return; }
+      var e = el(b, 0); if (!e || e.id !== 0x1A45DFA3) {
+        /* un .mkv que no empieza como MKV es una respuesta mala del proveedor (aviso, error): NO se recuerda,
+           así el próximo pedido lo vuelve a leer (antes la película quedaba marcada hasta reiniciar) */
+        if (/\.mkv(\?|$)/i.test(u) && INFO[u] === I) { delete INFO[u]; }
+        I.mkv = false; done('no es MKV: respuesta ' + st + ', empieza con ' + b.slice(0, 8).toString('hex')); return; }
       var seg = el(b, e.data + e.size); if (!seg || seg.id !== ID_SEG) { done('sin Segment'); return; }
       var segData = seg.data, i = segData, heads = [], tracks = null, sz0 = vint(b, seg.at + 4, false);
       I.segData = segData; I.segSize = { at: seg.at + 4, len: sz0 ? sz0.l : 0 };
@@ -449,8 +453,16 @@ function actAdd(u, o) {
 /* pedido nuevo de la misma película: las conexiones que la TV dejó en pausa (abandonadas) se cierran YA, para no
    gastar conexiones de la cuenta (el proveedor permite pocas y las comparten las TVs) */
 function actPrune(u) {
-  var L = ACT[u], i, t = Date.now(); if (!L) { return; }
-  for (i = L.length - 1; i >= 0; i--) { if (L[i].pausedAt && t - L[i].pausedAt > 3000) { logAdd('#' + L[i].id + ' conexión en pausa: se cierra (pedido nuevo)'); L[i].kill(); } }
+  var k, L, i, t = Date.now();
+  for (k in ACT) {
+    if (!ACT.hasOwnProperty(k)) { continue; }
+    L = ACT[k].slice();
+    for (i = L.length - 1; i >= 0; i--) {
+      /* la TV reproduce UN video a la vez: si pide otra película, las conexiones de las anteriores ya no sirven */
+      if (k !== u) { logAdd('#' + L[i].id + ' conexión de otra película: se cierra (pedido nuevo)'); L[i].kill(); }
+      else if (L[i].pausedAt && t - L[i].pausedAt > 3000) { logAdd('#' + L[i].id + ' conexión en pausa: se cierra (pedido nuevo)'); L[i].kill(); }
+    }
+  }
 }
 function actDel(u, o) { var L = ACT[u], i; if (!L) { return; } for (i = 0; i < L.length; i++) { if (L[i] === o) { L.splice(i, 1); break; } } if (!L.length) { delete ACT[u]; } }
 
