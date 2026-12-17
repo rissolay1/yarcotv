@@ -253,7 +253,11 @@
         if (PL.live) { liveNext('no empezó'); return; }
         if (nextRoute('no empezó en ' + Math.round(lim / 1000) + ' s')) { return; }
         plFail('El video no empezó.');
-      } else if (t - PL.t0 > 12000) { spin(true, 'El servidor está tardando... ' + Math.round((t - PL.t0) / 1000) + ' s'); }
+      } else if (t - PL.t0 > 12000) {
+        /* en la TV solo el círculo; la demora queda en la consola del desarrollador */
+        spin(true, '');
+        if (!PL.slowLog || t - PL.slowLog > 5000) { PL.slowLog = t; try { console.log('[YarcoTV Lite] el proveedor tarda: ' + Math.round((t - PL.t0) / 1000) + ' s'); } catch (eL) {} }
+      }
       return;
     }
     if (V && !V.paused && PL.seekGoal == null && t - PL.lastMove > 25000) { reconnect('sin datos'); return; }

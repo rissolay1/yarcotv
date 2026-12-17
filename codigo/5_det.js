@@ -9,7 +9,7 @@
     el: null,
     enter: function () {
       var it = DET.it;
-      $('detTitle').innerHTML = esc(it.name); $('detMeta').innerHTML = ''; $('detPlot').innerHTML = 'Cargando…'; $('detCast').innerHTML = '';
+      $('detTitle').innerHTML = esc(it.name); $('detMeta').innerHTML = ''; $('detPlot').innerHTML = 'Cargando...'; $('detCast').innerHTML = '';
       bg($('detPo'), small(it.img, 'w342')); bg($('detBg'), small(it.img, 'w342')); $('detBg').style.opacity = '0.35';
       $('detSeas').innerHTML = ''; $('detEps').innerHTML = ''; DET.seasonEls = []; DET.epEls = [];
       DET.more = []; DET.moreEls = []; DET.mf = 0; $('detMoreI').innerHTML = ''; cls($('detMore'), 'hide', true);

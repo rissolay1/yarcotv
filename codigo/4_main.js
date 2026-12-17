@@ -82,7 +82,7 @@
     var v = $('vHome');
     v.innerHTML = '<div id="hero"><div id="heroShade"></div><div id="heroShade2"></div><div id="heroTx"><div id="heroKind"></div><div id="heroTitle"></div>' +
       '<div id="heroMeta"></div><div id="heroPlot"></div><div id="heroBtns"></div></div></div><div id="rowsWrap"><div id="rows"></div></div>' +
-      '<div class="ld" id="homeLd" style="left:3.2rem;top:30rem">Cargando tu lista…</div>';
+      '<div class="ld" id="homeLd" style="left:3.2rem;top:30rem">Cargando tu lista...</div>';
     HOME.rows = []; HOME.cols = []; HOME.r = -1;
     var plan = [], pend = 0;
     function addCats(kind, n, label) {
@@ -207,7 +207,7 @@
       V.grid.onPtr = function () { V.zone = 'grid'; V.cl.active = false; V.cl.focusPaint(); };
       V.cl = new VList(catsBox, 2.9, function (c) { return el('div', 'ct ell', esc(c.name)); }, function (c, i) { V.pick(i, true); }, function (c, i) { V.later(i); });
       V.cl.onPtr = function () { V.zone = 'cats'; V.grid.active = false; V.grid.focusPaint(); };
-      V.gridH.innerHTML = 'Cargando categorías…';
+      V.gridH.innerHTML = 'Cargando categorías...';
       cats(kind, function (e, cl) {
         if (!cl.length) { V.gridH.innerHTML = e ? 'No se pudo cargar (' + esc(e) + ')' : 'No hay categorías.'; return; }
         V.cats = cl; V.cl.set(cl, 0); V.pick(0, false);
@@ -221,7 +221,7 @@
       if (V.cur === c.id && V.grid.list.length) { if (enter) { V.zone = 'grid'; V.paintZone(); } return; }
       if (V.cur === c.id && V.busy === c.id) { V.wantGrid = V.wantGrid || enter; return; }   /* ya se está cargando */
       if (V.cur !== c.id) { cancelKey(V.req); }
-      V.cur = c.id; V.busy = c.id; V.wantGrid = enter; V.gridH.innerHTML = 'Cargando ' + esc(c.name) + '…'; cls(V.empty, 'hide', true); V.grid.set([]);
+      V.cur = c.id; V.busy = c.id; V.wantGrid = enter; V.gridH.innerHTML = 'Cargando ' + esc(c.name) + '...'; cls(V.empty, 'hide', true); V.grid.set([]);
       V.req = items(kind, c.id, function (e, list) {
         if (V.busy === c.id) { V.busy = null; }
         if (V.cur !== c.id) { return; }
@@ -270,7 +270,7 @@
         if (c.img) { bg(lg, c.img); } return r;
       }, function (c, i) { playLive(c, LIVE.list, i); }, function (c) { LIVE.side.innerHTML = '<b>' + esc(c.name) + '</b>OK para ver en pantalla completa.<br>Durante el canal: ▲ ▼ cambian de canal.'; });
       LIVE.ch.onPtr = function () { LIVE.zone = 'ch'; livePaint(); };
-      LIVE.side.innerHTML = 'Cargando canales…';
+      LIVE.side.innerHTML = 'Cargando canales...';
       cats('live', function (e, cl) {
         var fv = [], f = favs(), i;
         for (i = 0; i < f.length; i++) { if (f[i].k === 'live') { fv.push(f[i]); } }
@@ -308,7 +308,7 @@
     if (LIVE.cur === c.id && LIVE.busy === c.id) { LIVE.wantCh = LIVE.wantCh || enter; return; }   /* ya se está cargando */
     if (LIVE.cur !== c.id) { cancelKey(LIVE.req); }
     LIVE.busy = c.id; LIVE.wantCh = enter;
-    LIVE.cur = c.id; cls(LIVE.empty, 'hide', true); LIVE.ch.set([]); LIVE.side.innerHTML = 'Cargando ' + esc(c.name) + '…';
+    LIVE.cur = c.id; cls(LIVE.empty, 'hide', true); LIVE.ch.set([]); LIVE.side.innerHTML = 'Cargando ' + esc(c.name) + '...';
     function got(list) {
       if (LIVE.busy === c.id) { LIVE.busy = null; }
       if (LIVE.cur !== c.id) { return; }
@@ -399,7 +399,7 @@
     var q = fold(SR.q).replace(/^\s+|\s+$/g, '');
     if (q.length < 2) { SR.grid.set([]); SR.h.innerHTML = q ? 'Escribe al menos 2 letras.' : 'Busca películas, series y canales de tu lista.'; cls(SR.empty, 'hide', true); return; }
     var kinds = ['movie', 'series', 'live'], got = 0, res = { movie: [], series: [], live: [] };
-    SR.h.innerHTML = 'Buscando «' + esc(SR.q) + '»… (la primera vez tarda un poco)';
+    SR.h.innerHTML = 'Buscando «' + esc(SR.q) + '»... (la primera vez tarda un poco)';
     var mine = q;
     for (var i = 0; i < kinds.length; i++) {
       (function (kind) {
@@ -487,7 +487,7 @@
       (function (a) { o.push({ t: acctLabel(a), sel: acct && a.host === acct.host && a.user === acct.user, ok: function () { switchAcct(a); } }); }(accts[i]));
     }
     o.push({ t: '＋ Agregar otra lista', ok: function () { showScreen(LOGIN, { back: true }); } });
-    if (accts.length > 1) { o.push({ t: 'Quitar una lista…', ok: removeAcctMenu }); }
+    if (accts.length > 1) { o.push({ t: 'Quitar una lista...', ok: removeAcctMenu }); }
     pop('Lista IPTV', 'Elige qué lista ver.', o);
   }
   function removeAcctMenu() {
@@ -498,7 +498,7 @@
     pop('¿Qué lista quitar?', '', o);
   }
   function switchAcct(a) {
-    toast('Conectando con ' + acctLabel(a) + '…', 20000);
+    toast('Conectando con ' + acctLabel(a) + '...', 20000);
     login(a, function () { toast('Lista cambiada'); resetViews(); openView(0); }, function (e) { toast(e, 6000); });
   }
   function resetViews() {

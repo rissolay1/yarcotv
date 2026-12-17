@@ -8,7 +8,7 @@
     if (!q) { q = el('div', ''); q.id = 'lgQr'; LOGIN.el.appendChild(q); }
     q.innerHTML = '<div id="lgQrT">Usa tu celular</div><canvas id="lgQrC" width="360" height="360"></canvas>' +
       '<div class="lgQrH">1. Escanea el código con la cámara del celular.</div><div class="lgQrH">2. Escribe tu lista y toca «Enviar a la TV».</div><div id="lgQrS"></div>';
-    b.innerHTML = '<div id="lgLogo">YarcoTV</div><div id="lgSub">Ingresa los datos de tu lista IPTV (Xtream). También puedes pegar en «Servidor» el enlace completo get.php?username=…&amp;password=…</div>' +
+    b.innerHTML = '<div id="lgLogo">YarcoTV</div><div id="lgSub">Ingresa los datos de tu lista IPTV (Xtream). También puedes pegar en «Servidor» el enlace completo get.php?username=...&amp;password=...</div>' +
       '<input class="inp" id="lgH" placeholder="Servidor (ej. http://servidor.com:80)" autocomplete="off">' +
       '<input class="inp" id="lgU" placeholder="Usuario" autocomplete="off">' +
       '<input class="inp" id="lgP" placeholder="Contraseña" autocomplete="off">' +
@@ -67,7 +67,7 @@
     QRS.topic = 'yarcotv-' + rnd(20); QRS.key = rnd(20); QRS.since = Math.floor(now() / 1000) - 10; QRS.busy = false;
     var url = PHONE + '#t=' + QRS.topic + '&k=' + QRS.key + (window.RT_NTFY ? '&n=' + encodeURIComponent(NTFY) : '');
     try { qrDraw($('lgQrC'), url); } catch (e) { box.style.display = 'none'; return; }
-    $('lgQrS').innerHTML = 'Esperando los datos del celular…';
+    $('lgQrS').innerHTML = 'Esperando los datos del celular...';
     var mine = QRS.topic;
     QRS.t = setInterval(function () {
       if (QRS.busy || QRS.topic !== mine) { return; }
@@ -80,7 +80,7 @@
           if (!m || m.event !== 'message') { continue; }
           a = unseal(m.message, QRS.key);
           if (a && a.host && a.user && a.pass && QRS.topic === mine) {
-            qrStop(); $('lgQrS').innerHTML = 'Datos recibidos. Conectando…';
+            qrStop(); $('lgQrS').innerHTML = 'Datos recibidos. Conectando...';
             $('lgH').value = a.host; $('lgU').value = a.user; $('lgP').value = a.pass; lgGo(); return;
           }
         }
@@ -94,7 +94,7 @@
     lgParse();
     var a = { host: normHost($('lgH').value), user: cleanName($('lgU').value), pass: cleanName($('lgP').value) };
     if (!a.host || !a.user || !a.pass) { $('lgMsg').innerHTML = 'Completa servidor, usuario y contraseña, o usa el código QR con tu celular.'; return; }
-    $('lgMsg').innerHTML = 'Conectando…';
+    $('lgMsg').innerHTML = 'Conectando...';
     login(a, function () { resetViews(); showScreen(MAIN); openView(0); }, function (e) { $('lgMsg').innerHTML = esc(e); });
   }
   LOGIN.key = function (k) {
@@ -110,7 +110,7 @@
   /* ================= actualizaciones (misma carpeta de GitHub que la versión anterior) ================= */
   function vcmp(a, b) { a = String(a || '0').split('.'); b = String(b || '0').split('.'); for (var i = 0; i < Math.max(a.length, b.length); i++) { var x = +a[i] || 0, y = +b[i] || 0; if (x !== y) { return x > y ? 1 : -1; } } return 0; }
   function checkUpdate(manual) {
-    if (manual) { toast('Buscando una versión nueva…'); }
+    if (manual) { toast('Buscando una versión nueva...'); }
     httpJson(UPD + 'version.json?t=' + now(), 12000, function (j) {
       var lv = String((j && (j.latest || j.version)) || '');
       if (!lv || vcmp(lv, VERSION) <= 0) { if (manual) { toast('Ya tienes la versión más reciente (' + VERSION + ')'); } return; }
@@ -123,12 +123,12 @@
   }
   function getUpdate(lv) {
     var files = ['body.html', 'app.css', 'qr.js', 'app.js'], pkg = {}, i = 0, bust = '?t=' + now();
-    toast('Descargando la versión ' + lv + '…', 60000);
+    toast('Descargando la versión ' + lv + '...', 60000);
     (function next() {
       if (i >= files.length) {
         if (!pkg['app.js'] || pkg['app.js'].length < 2000) { toast('La descarga llegó incompleta. Intenta otra vez.'); return; }
         store.set('rt_upd', { ver: lv, files: pkg, at: now() }); store.set('rt_upd_new', lv); store.del('rt_fab_on');
-        toast('Listo. Reiniciando YarcoTV…'); setTimeout(function () { location.reload(); }, 1200); return;
+        toast('Listo. Reiniciando YarcoTV...'); setTimeout(function () { location.reload(); }, 1200); return;
       }
       var f = files[i++];
       http(UPD + f + bust, 45000, function (t) { pkg[f] = t; next(); }, function () { toast('No se pudo descargar la actualización.'); });
@@ -155,12 +155,12 @@
     if (files) { store.set('rt_fab', { ver: FAB_VER, files: files, at: now() }); }
     store.set('rt_fab_on', true); store.set('rt_fab_bundled', window.RT_BUNDLED || '');
     store.del('rt_upd');
-    toast('Volviendo a la versión de fábrica ' + FAB_VER + '…'); setTimeout(function () { location.reload(); }, 1200);
+    toast('Volviendo a la versión de fábrica ' + FAB_VER + '...'); setTimeout(function () { location.reload(); }, 1200);
   }
   function fabRestore() {
     if (fabSaved()) { fabUse(null); return; }
     /* sin copia en la TV: se baja desde GitHub (etiqueta fija que nunca cambia) */
-    toast('Descargando la versión de fábrica…', 60000);
+    toast('Descargando la versión de fábrica...', 60000);
     var pkg = {}, i = 0;
     (function next() {
       if (i >= FAB_FILES.length) { if (pkg['app.js'] && pkg['app.js'].length > 2000) { fabUse(pkg); } else { toast('La descarga llegó incompleta. Intenta otra vez.'); } return; }
@@ -217,11 +217,11 @@
       '<div id="det" class="scr"><div id="detBg"></div><div id="detShade"></div><div id="detPo"></div><div id="detTx"><div id="detTitle"></div><div id="detMeta"></div><div id="detPlot"></div><div id="detCast"></div></div>' +
       '<div id="detBtns"></div><div id="detSeas"></div><div id="detEpsW"><div id="detEps"></div></div>' +
       '<div id="detMore" class="hide"><div id="detMoreT"></div><div id="detMoreS"><div id="detMoreI"></div></div></div></div>' +
-      '<div id="pl" class="scr"><div id="vbox"></div><div id="plSpin"><div class="spn"></div><div id="plSpinTx"></div></div>' +
+      '<div id="pl" class="scr"><div id="vbox"></div><div id="plSpin"><div id="plSpW"><div class="spn"></div><div id="plSpP"></div></div><div id="plSpinTx"></div></div>' +
       '<div id="hud"><div id="hudTop"><div id="hudT"></div><div id="hudS"></div></div><div id="hudBot"><div id="bar"><div id="barB"></div><div id="barF"></div><div id="barK"></div><div id="barTip"></div></div>' +
       '<div id="hudT1"></div><div id="hudT2"></div><div id="hudBtns"></div></div></div><div id="subBox"></div><div id="plMsg"></div></div>' +
       '<div id="pop"><div id="popBox"><div id="popT"></div><div id="popS"></div><div id="popL"><div id="popLI"></div></div></div></div>' +
-      '<div id="toast"></div><div id="boot2">Conectando con tu lista…</div>';
+      '<div id="toast"></div><div id="boot2">Conectando con tu lista...</div>';
     LOGIN.el = $('login'); DETS.el = $('det'); PLS.el = $('pl');
     mainBuild();
     document.addEventListener('keydown', onKey, false);

@@ -7,7 +7,7 @@
    el video carga; los idiomas se piden cuando el video ya avanza. */
 (function () {
   'use strict';
-  var VERSION = '4.2.12';
+  var VERSION = '4.2.13';
   /* versión de fábrica: a la que se puede volver desde Ajustes si una actualización futura falla */
   /* versión de fábrica = la estable elegida por el usuario (4.2.8). Vive en la rama estable-4.2.8, que no se toca nunca */
   var FAB_VER = '4.2.8';
@@ -1123,7 +1123,7 @@
     var v = $('vHome');
     v.innerHTML = '<div id="hero"><div id="heroShade"></div><div id="heroShade2"></div><div id="heroTx"><div id="heroKind"></div><div id="heroTitle"></div>' +
       '<div id="heroMeta"></div><div id="heroPlot"></div><div id="heroBtns"></div></div></div><div id="rowsWrap"><div id="rows"></div></div>' +
-      '<div class="ld" id="homeLd" style="left:3.2rem;top:30rem">Cargando tu lista…</div>';
+      '<div class="ld" id="homeLd" style="left:3.2rem;top:30rem">Cargando tu lista...</div>';
     HOME.rows = []; HOME.cols = []; HOME.r = -1;
     var plan = [], pend = 0;
     function addCats(kind, n, label) {
@@ -1248,7 +1248,7 @@
       V.grid.onPtr = function () { V.zone = 'grid'; V.cl.active = false; V.cl.focusPaint(); };
       V.cl = new VList(catsBox, 2.9, function (c) { return el('div', 'ct ell', esc(c.name)); }, function (c, i) { V.pick(i, true); }, function (c, i) { V.later(i); });
       V.cl.onPtr = function () { V.zone = 'cats'; V.grid.active = false; V.grid.focusPaint(); };
-      V.gridH.innerHTML = 'Cargando categorías…';
+      V.gridH.innerHTML = 'Cargando categorías...';
       cats(kind, function (e, cl) {
         if (!cl.length) { V.gridH.innerHTML = e ? 'No se pudo cargar (' + esc(e) + ')' : 'No hay categorías.'; return; }
         V.cats = cl; V.cl.set(cl, 0); V.pick(0, false);
@@ -1262,7 +1262,7 @@
       if (V.cur === c.id && V.grid.list.length) { if (enter) { V.zone = 'grid'; V.paintZone(); } return; }
       if (V.cur === c.id && V.busy === c.id) { V.wantGrid = V.wantGrid || enter; return; }   /* ya se está cargando */
       if (V.cur !== c.id) { cancelKey(V.req); }
-      V.cur = c.id; V.busy = c.id; V.wantGrid = enter; V.gridH.innerHTML = 'Cargando ' + esc(c.name) + '…'; cls(V.empty, 'hide', true); V.grid.set([]);
+      V.cur = c.id; V.busy = c.id; V.wantGrid = enter; V.gridH.innerHTML = 'Cargando ' + esc(c.name) + '...'; cls(V.empty, 'hide', true); V.grid.set([]);
       V.req = items(kind, c.id, function (e, list) {
         if (V.busy === c.id) { V.busy = null; }
         if (V.cur !== c.id) { return; }
@@ -1311,7 +1311,7 @@
         if (c.img) { bg(lg, c.img); } return r;
       }, function (c, i) { playLive(c, LIVE.list, i); }, function (c) { LIVE.side.innerHTML = '<b>' + esc(c.name) + '</b>OK para ver en pantalla completa.<br>Durante el canal: ▲ ▼ cambian de canal.'; });
       LIVE.ch.onPtr = function () { LIVE.zone = 'ch'; livePaint(); };
-      LIVE.side.innerHTML = 'Cargando canales…';
+      LIVE.side.innerHTML = 'Cargando canales...';
       cats('live', function (e, cl) {
         var fv = [], f = favs(), i;
         for (i = 0; i < f.length; i++) { if (f[i].k === 'live') { fv.push(f[i]); } }
@@ -1349,7 +1349,7 @@
     if (LIVE.cur === c.id && LIVE.busy === c.id) { LIVE.wantCh = LIVE.wantCh || enter; return; }   /* ya se está cargando */
     if (LIVE.cur !== c.id) { cancelKey(LIVE.req); }
     LIVE.busy = c.id; LIVE.wantCh = enter;
-    LIVE.cur = c.id; cls(LIVE.empty, 'hide', true); LIVE.ch.set([]); LIVE.side.innerHTML = 'Cargando ' + esc(c.name) + '…';
+    LIVE.cur = c.id; cls(LIVE.empty, 'hide', true); LIVE.ch.set([]); LIVE.side.innerHTML = 'Cargando ' + esc(c.name) + '...';
     function got(list) {
       if (LIVE.busy === c.id) { LIVE.busy = null; }
       if (LIVE.cur !== c.id) { return; }
@@ -1440,7 +1440,7 @@
     var q = fold(SR.q).replace(/^\s+|\s+$/g, '');
     if (q.length < 2) { SR.grid.set([]); SR.h.innerHTML = q ? 'Escribe al menos 2 letras.' : 'Busca películas, series y canales de tu lista.'; cls(SR.empty, 'hide', true); return; }
     var kinds = ['movie', 'series', 'live'], got = 0, res = { movie: [], series: [], live: [] };
-    SR.h.innerHTML = 'Buscando «' + esc(SR.q) + '»… (la primera vez tarda un poco)';
+    SR.h.innerHTML = 'Buscando «' + esc(SR.q) + '»... (la primera vez tarda un poco)';
     var mine = q;
     for (var i = 0; i < kinds.length; i++) {
       (function (kind) {
@@ -1528,7 +1528,7 @@
       (function (a) { o.push({ t: acctLabel(a), sel: acct && a.host === acct.host && a.user === acct.user, ok: function () { switchAcct(a); } }); }(accts[i]));
     }
     o.push({ t: '＋ Agregar otra lista', ok: function () { showScreen(LOGIN, { back: true }); } });
-    if (accts.length > 1) { o.push({ t: 'Quitar una lista…', ok: removeAcctMenu }); }
+    if (accts.length > 1) { o.push({ t: 'Quitar una lista...', ok: removeAcctMenu }); }
     pop('Lista IPTV', 'Elige qué lista ver.', o);
   }
   function removeAcctMenu() {
@@ -1539,7 +1539,7 @@
     pop('¿Qué lista quitar?', '', o);
   }
   function switchAcct(a) {
-    toast('Conectando con ' + acctLabel(a) + '…', 20000);
+    toast('Conectando con ' + acctLabel(a) + '...', 20000);
     login(a, function () { toast('Lista cambiada'); resetViews(); openView(0); }, function (e) { toast(e, 6000); });
   }
   function resetViews() {
@@ -1557,7 +1557,7 @@
     el: null,
     enter: function () {
       var it = DET.it;
-      $('detTitle').innerHTML = esc(it.name); $('detMeta').innerHTML = ''; $('detPlot').innerHTML = 'Cargando…'; $('detCast').innerHTML = '';
+      $('detTitle').innerHTML = esc(it.name); $('detMeta').innerHTML = ''; $('detPlot').innerHTML = 'Cargando...'; $('detCast').innerHTML = '';
       bg($('detPo'), small(it.img, 'w342')); bg($('detBg'), small(it.img, 'w342')); $('detBg').style.opacity = '0.35';
       $('detSeas').innerHTML = ''; $('detEps').innerHTML = ''; DET.seasonEls = []; DET.epEls = [];
       DET.more = []; DET.moreEls = []; DET.mf = 0; $('detMoreI').innerHTML = ''; cls($('detMore'), 'hide', true);
@@ -1859,7 +1859,7 @@
   function vodTitle(it) {
     if (it.k !== 'ep') { return String(it.name || 'YarcoTV'); }
     var n = String(it.name || ''), sn = String(it.sname || '');
-    if (n && sn && n.indexOf(sn) !== -1) { return n; }   /* la lista ya trae «Serie - S01E01 - …» */
+    if (n && sn && n.indexOf(sn) !== -1) { return n; }   /* la lista ya trae «Serie - S01E01 - ...» */
     return sn + ' T' + it.season + ':E' + it.num + (n && n !== sn ? ' · ' + n : '');
   }
   /* se abre el video directo en el reproductor de LG (como IPTV Smarters): adelanta en 4K sin volver a 0:00 y
@@ -1868,7 +1868,7 @@
     if (VODTV.busy) { return; }
     var h = histPos(it), at = resume && h && !h.done && h.pos > 30 ? h.pos : 0;
     VODTV.busy = true;
-    toast('Abriendo en el reproductor de la TV…');
+    toast('Abriendo en el reproductor de la TV...');
     w2System(vodUrl(it), vodTitle(it), function (ok, id) {
       VODTV.busy = false;
       if (ok) {
@@ -1897,7 +1897,7 @@
     subsPrepare(inf && inf.subs);
     showScreen(PLS);
     if (fixWanted(PL.urls[0]) && !FIX.no) {
-      var pl0 = PL; spin(true, 'Preparando…');
+      var pl0 = PL; spin(true, 'Preparando...');
       fixService(function (ok) {
         if (PL !== pl0 || SCR !== PLS) { return; }
         if (!ok) { plOpen(0, PL.start); return; }
@@ -1946,7 +1946,7 @@
     PL.w2att = alt; PL.w2url = alt.u; PL.w2tried[alt.u + '|' + (alt.typed ? 1 : 0)] = true;
     PL.ui = n; PL.started = false; PL.seekTo = at || 0; PL.seekDone = !at; PL.openAt = now(); PL.c0 = -1; PL.gotMeta = false;
     PL.stalls = PL.stalls || 0; PL.tasked = false; PL.userPause = false; PL.metaRead = false; PL.html = { audio: [], subs: [] };
-    cls($('plMsg'), 'on', false); spin(true, PL.live ? 'Abriendo el canal…' : 'Cargando…');
+    cls($('plMsg'), 'on', false); spin(true, PL.live ? 'Abriendo el canal...' : 'Cargando...');
     var v = vidNew();
     setTimeout(function () {
       if (!PL || PL.seq !== seq || V !== v) { return; }
@@ -2024,7 +2024,7 @@
        que en estos archivos empieza en 0:00 */
     if (PL.fixOn && !PL.started && PL.ssOn && PL.seekTo > 1) {
       PL.w2log.push('salto por el servicio ✗ ' + why);
-      if ((PL.ssTry || 0) < 2) { PL.ssTry = (PL.ssTry || 0) + 1; plOpen(PL.ui, PL.seekTo); spin(true, 'Reintentando desde ' + clock(PL.seekTo) + '…'); return true; }
+      if ((PL.ssTry || 0) < 2) { PL.ssTry = (PL.ssTry || 0) + 1; plOpen(PL.ui, PL.seekTo); spin(true, '', true); return true; }
       var at = PL.seekTo; PL.ssTry = 0; clearInterval(PL.wd); destruirReproductor(); spin(false);
       msg('No se pudo adelantar', 'El proveedor no envió el video desde ' + clock(at) + '. Tu punto quedó guardado en «Continuar viendo». Puede ser que el proveedor esté lento en este momento.',
         [{ t: 'Reintentar', ok: function () { PL.stalls = 0; plOpen(PL.ui, at); } }, { t: 'Volver', ok: plExit }]);
@@ -2032,7 +2032,7 @@
     }
     if (PL.fixOn && !PL.started) {
       PL.fixOn = false; PL.w2log.push('servicio ✗ ' + why);
-      spin(true, 'Probando otra forma de abrir el video…');
+      spin(true, 'Probando otra forma de abrir el video...');
       plOpen(PL.ui, PL.seekTo, { u: a.u || PL.w2url, typed: false, noFix: true });
       return true;
     }
@@ -2040,7 +2040,7 @@
     PL.w2log.push((/^https/i.test(fu) ? 'https' : 'http') + ' ' + (ex ? '.' + ex[1].toLowerCase() : '') + (a.typed ? ' +type' : '') + ' ✗ ' + why + (PL.w2st != null && PL.w2st > 0 ? ' (HTTP ' + PL.w2st + ')' : ''));
     nx = w2Alt(skipSame);
     if (!nx) { PL.w2last = true; return false; }   /* era el último intento: se deja seguir hasta el límite normal */
-    spin(true, 'Probando otra forma de abrir el video… (' + (PL.w2log.length + 1) + ')');
+    spin(true, 'Probando otra forma de abrir el video... (' + (PL.w2log.length + 1) + ')');
     plOpen(PL.ui, PL.seekTo, nx);
     return true;
   }
@@ -2085,7 +2085,26 @@
   }
   function vD() { if (PL && PL.ssOn && PL.fi && PL.fi.dur) { return PL.fi.dur; } if (PL && PL.ssAt > 0 && PL.ssDur) { return PL.ssDur; } return V && V.duration && isFinite(V.duration) ? V.duration : 0; }
   function vPlay() { if (!V) { return; } try { var p = V.play(); if (p && p['catch']) { p['catch'](function () {}); } } catch (e) {} }
-  function spin(on, txt) { cls($('plSpin'), 'hide', !on); if (txt != null) { $('plSpinTx').innerHTML = esc(txt); } }
+  function spin(on, txt, pct) {
+    cls($('plSpin'), 'hide', !on); if (txt != null) { $('plSpinTx').innerHTML = esc(txt); }
+    if (on && pct) { if (!SPT) { SPP = 0; SPS = now(); spinPct(); SPT = setInterval(spinPct, 200); } return; }
+    if (SPT) { clearInterval(SPT); SPT = 0; } $('plSpP').innerHTML = '';
+  }
+  /* porcentaje dentro del círculo al adelantar (solo se muestra, no cambia cómo carga): hasta 40 % mientras
+     responde, luego según los segundos ya cargados desde el punto elegido; nunca baja */
+  var SPT = 0, SPP = 0, SPS = 0;
+  function spinPct() {
+    var p = Math.min(40, (now() - SPS) / 100), b = 0, i, r, ct;
+    try {
+      if (V && V.readyState >= 1) {
+        r = V.buffered; ct = V.currentTime;
+        for (i = 0; i < r.length; i++) { if (r.start(i) <= ct + 0.5 && r.end(i) >= ct) { b = r.end(i) - ct; } }
+        p = Math.max(p, 40 + Math.min(59, b * 15));
+      }
+      if (V && V.readyState >= 3) { p = 99; }
+    } catch (e) {}
+    SPP = Math.max(SPP, Math.floor(p)); $('plSpP').innerHTML = SPP + '%';
+  }
 
   function onVid(n) {
     if (!PL) { return; }
@@ -2108,7 +2127,7 @@
       }
       hudPaint();
     } else if (n === 'playing') { if (PL.started) { spin(false); } hudPaint(); }
-    else if (n === 'waiting') { if (PL.started && !PL.seeking) { spin(true, ''); } }
+    else if (n === 'waiting') { if (PL.started && !PL.seeking) { spin(true, '', true); } }
     else if (n === 'pause' || n === 'play') { hudPaint(); }
     else if (n === 'timeupdate') {
       /* esWebOS2: la barra se repinta como máximo una vez por segundo para no robarle CPU al video */
@@ -2163,7 +2182,8 @@
         if (/^https:\/\//i.test(fu) && t - PL.openAt0 > 4000) { PL.w2httpsDead = true; if (w2Next('https sin respuesta en 4 s', true)) { return; } }
         else if (el2 > (PL.fixOn ? 60000 : 10000) && !flowing) { if (w2Next('sin respuesta en ' + (PL.fixOn ? 60 : 10) + ' s')) { return; } }   /* proveedor lento: 10 s antes de cambiar (por el servicio, 60 s: las 4K tardan en responder) */
       }
-      if (el2 > 8000) { spin(true, (PL.live ? 'El canal' : 'El proveedor') + ' está tardando en responder… ' + Math.round(el2 / 1000) + ' s' + (ssW && PL.ssSent > 0 ? ' · ' + (PL.ssSent / 1048576).toFixed(1) + ' MB recibidos' : '')); }
+      if (el2 > 8000) { spin(true, '');   /* en la TV solo el círculo; la demora queda en la consola del desarrollador */
+        if (!PL.slowLog || t - PL.slowLog > 5000) { PL.slowLog = t; try { console.log('[YarcoTV] ' + (PL.live ? 'el canal' : 'el proveedor') + ' tarda: ' + Math.round(el2 / 1000) + ' s' + (ssW && PL.ssSent > 0 ? ', ' + (PL.ssSent / 1048576).toFixed(1) + ' MB recibidos' : '')); } catch (eL) {} } }
       var lim = PL.live ? 20000 : 75000;
       if (ssW && el2 > lim && !flowing) { if (w2Next('sin imagen en ' + Math.round(el2 / 1000) + ' s')) { return; } }
       if (ssW) { return; }
@@ -2184,7 +2204,7 @@
     }
     if (PL.seeking) {
       if (Math.abs(c - PL.seekGoal) < 30 && c !== PL.seekC0 && !V.paused) { PL.seeking = false; spin(false); }
-      else if (t - PL.seekAt > 2000) { spin(true, 'Buscando el punto…'); }
+      else if (t - PL.seekAt > 300) { spin(true, '', true); }   /* el círculo con % aparece casi enseguida (antes a los 2 s, con texto) */
       if (t - PL.seekAt > 25000) { PL.seeking = false; reopen('salto trabado'); }
       return;
     }
@@ -2224,7 +2244,7 @@
     var url = PL.w2final || PL.w2url || PL.urls[PL.ui], title = String(PL.it && PL.it.name || 'YarcoTV'), at = vT();
     plSave();
     destruirReproductor();
-    spin(true, 'Abriendo el reproductor de la TV…');
+    spin(true, 'Abriendo el reproductor de la TV...');
     var go = function (ok) {
       if (!PL) { return; }
       if (ok) { spin(false); plExit(); return; }
@@ -2270,10 +2290,10 @@
     if (!PL) { return; }
     clearInterval(PL.wd);
     if (esWebOS2 && !PL.w2chk && PL.w2orig) {   /* solo ahora se consulta al servidor, para el diagnóstico */
-      PL.w2chk = true; var sq = PL.seq; spin(true, 'Revisando el enlace…');
+      PL.w2chk = true; var sq = PL.seq; spin(true, 'Revisando el enlace...');
       w2Resolve(PL.w2httpsDead ? PL.w2orig.replace(/^https:/i, 'http:') : PL.w2orig, function () {
         if (!PL || PL.seq !== sq) { return; }
-        /* MKV: se lee su cabecera para decir qué códec trae (H.265, AC3, DTS…) */
+        /* MKV: se lee su cabecera para decir qué códec trae (H.265, AC3, DTS...) */
         if (!PL.live && /\.mkv(\?|$)/i.test(PL.w2orig) && !store.get('v4_sp_' + SRC + '_' + hKey(PL.it) + '_mk', null)) {
           var k = 'v4_sp_' + SRC + '_' + hKey(PL.it); delete SPROBE[k]; store.del(k);
           subsProbe(PL.it, function () { if (PL && PL.seq === sq) { openFailed(PL.w2st >= 400 ? 'el proveedor respondió con el error HTTP ' + PL.w2st : why); } });
@@ -2283,7 +2303,7 @@
       });
       return;
     }
-    if (PL.live && PL.ui === 0 && PL.urls[1]) { var keep = PL.w2log; plOpen(1, 0); if (esWebOS2 && keep) { PL.w2log = keep.concat(['(otro formato)']); } spin(true, 'Probando el canal en otro formato…'); return; }
+    if (PL.live && PL.ui === 0 && PL.urls[1]) { var keep = PL.w2log; plOpen(1, 0); if (esWebOS2 && keep) { PL.w2log = keep.concat(['(otro formato)']); } spin(true, 'Probando el canal en otro formato...'); return; }
     var diag = esWebOS2 && PL.w2log ? ' ' + w2Info() : '';   /* se lee antes de soltar el <video> */
     var sysUrl = esWebOS2 && !PL.live && /\.mkv(\?|$)/i.test(PL.w2orig || '') ? (PL.w2final && /\.mkv/i.test(PL.w2final) ? PL.w2final : PL.w2orig).replace(/^https:/i, PL.w2httpsDead ? 'http:' : 'https:') : '';
     destruirReproductor(); spin(false);
@@ -2313,7 +2333,7 @@
     var at = PL.live ? 0 : (V ? vT() : 0) || PL.seekTo;
     if (PL.stalls > 3) { PL.resumeAt = at; openFailed('el video se cortó varias veces (' + why + ')'); return; }
     plSave(); plOpen(PL.live ? PL.ui : 0, at);
-    spin(true, 'Reconectando…');
+    spin(true, 'Reconectando...');
   }
   function plEnded(force) {
     if (!PL || PL.live) { return; }
@@ -2482,6 +2502,7 @@
     if (d) { s = Math.min(s, Math.max(0, d - 5)); }   /* nunca al final exacto: evita un 'ended' falso */
     s = Math.max(0, s);
     PL.seeking = true; PL.isSeeking = true; PL.seekAt = now(); PL.seekGoal = s; PL.seekC0 = V.currentTime; PL.endSusp = 0;
+    spin(true, '', true);   /* al adelantar: solo el círculo con el porcentaje, desde el primer momento */
     if (esWebOS2) {
       /* webOS 2: solo con datos listos; pausa, salto y se reanuda en 'seeked' */
       if (V.readyState < 2 && (tries || 0) < 12) { var v0 = V; setTimeout(function () { if (V === v0) { seekTo(s, (tries || 0) + 1); } }, 250); barPaint(); return; }
@@ -2540,7 +2561,7 @@
     PL.acc = 0; PL.stalls = 0; PL.ssTry = 0;
     histSave(PL.it, s, d || 0);   /* «Continuar viendo» queda en el punto nuevo aunque se salga antes de que cargue */
     plOpen(PL.ui, s);
-    spin(true, 'Buscando el punto…');
+    spin(true, '', true);
   }
   PLS.key = function (k) {
     if (!PL) { return; }
@@ -2677,7 +2698,7 @@
     var it = PL.it, seq = PL.seq, E = { cues: [], got: {}, tab: null, fails: 0 };
     if (SUBS.emb && SUBS.emb.scan) { SUBS.emb.scan.stop(); }
     SUBS.emb = E; SUBS.on = 9999; SUBS.i = 0; SUBS.cues = E.cues; subShow('');
-    if (!quiet) { toast('Subtítulos: ' + x.n + ' (cargando…)'); }
+    if (!quiet) { toast('Subtítulos: ' + x.n + ' (cargando...)'); }
     E.pumpStart = function () { pump(); };
     if (x.mkv && PL.fixOn && FIX.ok) { svcEmb(x, E, it, seq); return; }
     if (x.mkv) { mkvEmb(x, E, it, seq); return; }
@@ -2811,7 +2832,7 @@
     else if (T.audio.length) { aList = T.audio.slice(0); }
     else if (isTv) { aList = ['Audio 1', 'Audio 2', 'Audio 3']; guess = true; }
     o.push({ t: 'AUDIO', hd: true });
-    if (!aList.length) { o.push({ t: esWebOS2 && !PL.live && AL === undefined && !PL.probeTried ? 'Audio (leyendo el idioma…)' : 'Audio original', sel: true }); }
+    if (!aList.length) { o.push({ t: esWebOS2 && !PL.live && AL === undefined && !PL.probeTried ? 'Audio (leyendo el idioma...)' : 'Audio original', sel: true }); }
     if (esWebOS2 && !PL.live && PL.probeTried && AL === undefined) { aNote = 'No se pudo leer el archivo para saber sus idiomas.'; }
     for (i = 0; i < aList.length; i++) { (function (i) { o.push({ fk: 'a' + i, t: aList[i], sel: (PL.aSel || 0) === i && !PL.altOn, ok: function () { setAudio(i, aList[i], aMode); } }); }(i)); }
     /* otro idioma que la lista da como otro enlace: se cambia guardando el minuto */
@@ -2820,7 +2841,7 @@
     o.push({ t: 'SUBTÍTULOS', hd: true });
     o.push({ fk: 'off', t: esWebOS2 ? 'Desactivado' : 'Desactivados', sel: PL.sSel == null, ok: function () { setSub(null); } });
     /* subtítulos: los que conoce el navegador; si no, los que informa la TV; si la TV no dice
-       nada, los que se leyeron del archivo en la ficha (Español, Inglés…); y si tampoco se
+       nada, los que se leyeron del archivo en la ficha (Español, Inglés...); y si tampoco se
        pudieron leer, opciones numeradas que igual se le piden a la TV */
     /* subtítulos SIN servicios privados de la TV (webOS los bloquea a las apps de terceros):
        1) los que da el navegador (video.textTracks, 'showing' / 'hidden');
@@ -2856,14 +2877,14 @@
     var note = guess ? 'La TV no dio los nombres de los idiomas: prueba los números.' : (PL.started ? '' : 'Espera a que empiece el video.');
     if (aNote) { note = (note ? note + ' ' : '') + aNote; }
     if (esWebOS2 && !PL.live) { note = (note ? note + ' ' : '') + 'Si ves subtítulos que no elegiste, apágalos con el botón SUBTITLE o en Ajustes de la TV > Accesibilidad.'; }
-    if (PL.probing) { note = (note ? note + ' ' : '') + 'Leyendo los subtítulos del archivo…'; }
+    if (PL.probing) { note = (note ? note + ' ' : '') + 'Leyendo los subtítulos del archivo...'; }
     if (mkvOnly) { note = (note ? note + ' ' : '') + 'Los subtítulos marcados «imagen» (PGS/VobSub) no se pueden dibujar; los de texto sí.'; }
     var f = null;
     if (fk) { for (i = 0; i < o.length; i++) { if (o[i].fk === fk) { f = i; break; } } }
     pop('Audio y subtítulos', note, o, { f: f });
     POP.tag = 'tracks';
   }
-  /* nombre de un audio leído del archivo: «Audio Español», «Audio Inglés»… (latino / España si el nombre lo dice) */
+  /* nombre de un audio leído del archivo: «Audio Español», «Audio Inglés»... (latino / España si el nombre lo dice) */
   function audLabel(p, i, one) {
     var k = String(p.lang || '').toLowerCase(), n = LANGS.hasOwnProperty(k) && LANGS[k] ? LANGS[k] : '', x = String(p.name || '');
     if (/latin|lat\b|419|m[eé]x/i.test(x + ' ' + k) && /^Español$/.test(n)) { n = 'Español latino'; }
@@ -2919,7 +2940,7 @@
   var W3SVC = false;
   function w3SubVia(x) {
     var pl0 = PL, at = vT();
-    spin(true, 'Activando subtítulos…');
+    spin(true, 'Activando subtítulos...');
     fixService(function (ok) {
       if (PL !== pl0 || SCR !== PLS) { return; }
       if (!ok) { spin(false); subEmb(x); return; }
@@ -2945,7 +2966,7 @@
     if (!q) { q = el('div', ''); q.id = 'lgQr'; LOGIN.el.appendChild(q); }
     q.innerHTML = '<div id="lgQrT">Usa tu celular</div><canvas id="lgQrC" width="360" height="360"></canvas>' +
       '<div class="lgQrH">1. Escanea el código con la cámara del celular.</div><div class="lgQrH">2. Escribe tu lista y toca «Enviar a la TV».</div><div id="lgQrS"></div>';
-    b.innerHTML = '<div id="lgLogo">YarcoTV</div><div id="lgSub">Ingresa los datos de tu lista IPTV (Xtream). También puedes pegar en «Servidor» el enlace completo get.php?username=…&amp;password=…</div>' +
+    b.innerHTML = '<div id="lgLogo">YarcoTV</div><div id="lgSub">Ingresa los datos de tu lista IPTV (Xtream). También puedes pegar en «Servidor» el enlace completo get.php?username=...&amp;password=...</div>' +
       '<input class="inp" id="lgH" placeholder="Servidor (ej. http://servidor.com:80)" autocomplete="off">' +
       '<input class="inp" id="lgU" placeholder="Usuario" autocomplete="off">' +
       '<input class="inp" id="lgP" placeholder="Contraseña" autocomplete="off">' +
@@ -3004,7 +3025,7 @@
     QRS.topic = 'yarcotv-' + rnd(20); QRS.key = rnd(20); QRS.since = Math.floor(now() / 1000) - 10; QRS.busy = false;
     var url = PHONE + '#t=' + QRS.topic + '&k=' + QRS.key + (window.RT_NTFY ? '&n=' + encodeURIComponent(NTFY) : '');
     try { qrDraw($('lgQrC'), url); } catch (e) { box.style.display = 'none'; return; }
-    $('lgQrS').innerHTML = 'Esperando los datos del celular…';
+    $('lgQrS').innerHTML = 'Esperando los datos del celular...';
     var mine = QRS.topic;
     QRS.t = setInterval(function () {
       if (QRS.busy || QRS.topic !== mine) { return; }
@@ -3017,7 +3038,7 @@
           if (!m || m.event !== 'message') { continue; }
           a = unseal(m.message, QRS.key);
           if (a && a.host && a.user && a.pass && QRS.topic === mine) {
-            qrStop(); $('lgQrS').innerHTML = 'Datos recibidos. Conectando…';
+            qrStop(); $('lgQrS').innerHTML = 'Datos recibidos. Conectando...';
             $('lgH').value = a.host; $('lgU').value = a.user; $('lgP').value = a.pass; lgGo(); return;
           }
         }
@@ -3031,7 +3052,7 @@
     lgParse();
     var a = { host: normHost($('lgH').value), user: cleanName($('lgU').value), pass: cleanName($('lgP').value) };
     if (!a.host || !a.user || !a.pass) { $('lgMsg').innerHTML = 'Completa servidor, usuario y contraseña, o usa el código QR con tu celular.'; return; }
-    $('lgMsg').innerHTML = 'Conectando…';
+    $('lgMsg').innerHTML = 'Conectando...';
     login(a, function () { resetViews(); showScreen(MAIN); openView(0); }, function (e) { $('lgMsg').innerHTML = esc(e); });
   }
   LOGIN.key = function (k) {
@@ -3047,7 +3068,7 @@
   /* ================= actualizaciones (misma carpeta de GitHub que la versión anterior) ================= */
   function vcmp(a, b) { a = String(a || '0').split('.'); b = String(b || '0').split('.'); for (var i = 0; i < Math.max(a.length, b.length); i++) { var x = +a[i] || 0, y = +b[i] || 0; if (x !== y) { return x > y ? 1 : -1; } } return 0; }
   function checkUpdate(manual) {
-    if (manual) { toast('Buscando una versión nueva…'); }
+    if (manual) { toast('Buscando una versión nueva...'); }
     httpJson(UPD + 'version.json?t=' + now(), 12000, function (j) {
       var lv = String((j && (j.latest || j.version)) || '');
       if (!lv || vcmp(lv, VERSION) <= 0) { if (manual) { toast('Ya tienes la versión más reciente (' + VERSION + ')'); } return; }
@@ -3060,12 +3081,12 @@
   }
   function getUpdate(lv) {
     var files = ['body.html', 'app.css', 'qr.js', 'app.js'], pkg = {}, i = 0, bust = '?t=' + now();
-    toast('Descargando la versión ' + lv + '…', 60000);
+    toast('Descargando la versión ' + lv + '...', 60000);
     (function next() {
       if (i >= files.length) {
         if (!pkg['app.js'] || pkg['app.js'].length < 2000) { toast('La descarga llegó incompleta. Intenta otra vez.'); return; }
         store.set('rt_upd', { ver: lv, files: pkg, at: now() }); store.set('rt_upd_new', lv); store.del('rt_fab_on');
-        toast('Listo. Reiniciando YarcoTV…'); setTimeout(function () { location.reload(); }, 1200); return;
+        toast('Listo. Reiniciando YarcoTV...'); setTimeout(function () { location.reload(); }, 1200); return;
       }
       var f = files[i++];
       http(UPD + f + bust, 45000, function (t) { pkg[f] = t; next(); }, function () { toast('No se pudo descargar la actualización.'); });
@@ -3092,12 +3113,12 @@
     if (files) { store.set('rt_fab', { ver: FAB_VER, files: files, at: now() }); }
     store.set('rt_fab_on', true); store.set('rt_fab_bundled', window.RT_BUNDLED || '');
     store.del('rt_upd');
-    toast('Volviendo a la versión de fábrica ' + FAB_VER + '…'); setTimeout(function () { location.reload(); }, 1200);
+    toast('Volviendo a la versión de fábrica ' + FAB_VER + '...'); setTimeout(function () { location.reload(); }, 1200);
   }
   function fabRestore() {
     if (fabSaved()) { fabUse(null); return; }
     /* sin copia en la TV: se baja desde GitHub (etiqueta fija que nunca cambia) */
-    toast('Descargando la versión de fábrica…', 60000);
+    toast('Descargando la versión de fábrica...', 60000);
     var pkg = {}, i = 0;
     (function next() {
       if (i >= FAB_FILES.length) { if (pkg['app.js'] && pkg['app.js'].length > 2000) { fabUse(pkg); } else { toast('La descarga llegó incompleta. Intenta otra vez.'); } return; }
@@ -3154,11 +3175,11 @@
       '<div id="det" class="scr"><div id="detBg"></div><div id="detShade"></div><div id="detPo"></div><div id="detTx"><div id="detTitle"></div><div id="detMeta"></div><div id="detPlot"></div><div id="detCast"></div></div>' +
       '<div id="detBtns"></div><div id="detSeas"></div><div id="detEpsW"><div id="detEps"></div></div>' +
       '<div id="detMore" class="hide"><div id="detMoreT"></div><div id="detMoreS"><div id="detMoreI"></div></div></div></div>' +
-      '<div id="pl" class="scr"><div id="vbox"></div><div id="plSpin"><div class="spn"></div><div id="plSpinTx"></div></div>' +
+      '<div id="pl" class="scr"><div id="vbox"></div><div id="plSpin"><div id="plSpW"><div class="spn"></div><div id="plSpP"></div></div><div id="plSpinTx"></div></div>' +
       '<div id="hud"><div id="hudTop"><div id="hudT"></div><div id="hudS"></div></div><div id="hudBot"><div id="bar"><div id="barB"></div><div id="barF"></div><div id="barK"></div><div id="barTip"></div></div>' +
       '<div id="hudT1"></div><div id="hudT2"></div><div id="hudBtns"></div></div></div><div id="subBox"></div><div id="plMsg"></div></div>' +
       '<div id="pop"><div id="popBox"><div id="popT"></div><div id="popS"></div><div id="popL"><div id="popLI"></div></div></div></div>' +
-      '<div id="toast"></div><div id="boot2">Conectando con tu lista…</div>';
+      '<div id="toast"></div><div id="boot2">Conectando con tu lista...</div>';
     LOGIN.el = $('login'); DETS.el = $('det'); PLS.el = $('pl');
     mainBuild();
     document.addEventListener('keydown', onKey, false);

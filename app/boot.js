@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var BASE = 'https://raw.githubusercontent.com/rissolay1/yarcotv/main/app/';
-  var BUNDLED = '4.2.12';
+  var BUNDLED = '4.2.13';
   var FILES = ['body.html', 'app.css', 'qr.js', 'app.js'];
   var started = false;
 
