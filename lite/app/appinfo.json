@@ -1,0 +1,19 @@
+{
+  "id": "com.yarcotv.lite",
+  "version": "1.0.0",
+  "vendor": "YarcoTV",
+  "type": "web",
+  "main": "index.html",
+  "title": "YarcoTV Lite",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "resolution": "1920x1080",
+  "disallowScrollingInMainWindow": true,
+  "disableBackHistoryAPI": true,
+  "bgColor": "#101014",
+  "iconColor": "#101014",
+  "requiredPermissions": [
+    "media.operation",
+    "media.query"
+  ]
+}

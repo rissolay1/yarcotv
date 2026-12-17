@@ -1,0 +1,10 @@
+{
+  "id": "com.yarcotv.lite.service",
+  "description": "YarcoTV Lite - servicio local de video (webOS 2.0)",
+  "services": [
+    {
+      "name": "com.yarcotv.lite.service",
+      "description": "YarcoTV Lite - servicio local de video (webOS 2.0)"
+    }
+  ]
+}

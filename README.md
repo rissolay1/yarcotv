@@ -4,6 +4,10 @@ App para televisores LG con webOS (webOS 2 y 3, modelos 2015–2016, y más nuev
 
 Versión actual: **4.2.12** (instalador `instalador/YarcoTV_4.2.12.ipk`)
 
+## YarcoTV Lite (TVs con webOS 2.0)
+App aparte, hecha desde cero solo para webOS 2.0: ver [lite/README.md](lite/README.md).
+Instalador: `instalador/YarcoTV_Lite_1.0.0.ipk`. YarcoTV 4.2.12 queda para webOS 3.0 en adelante.
+
 ## Cómo reproduce
 
 Desde la 4.0 la app se hizo de nuevo y reproduce igual que las apps IPTV comunes (por ejemplo IPTV Smarters): le pasa **el enlace directo** del proveedor al reproductor de la TV. No hay servicio, ni proxy, ni conversión dentro de la TV.

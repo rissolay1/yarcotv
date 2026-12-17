@@ -4,6 +4,11 @@
 
 ---
 
+## 0. Dos apps (desde 2026-12-17)
+- **YarcoTV** (`codigo/`, `app/`, `servicio/`): versión 4.2.12, para webOS 3.0 en adelante. El usuario decidió dejarla así.
+- **YarcoTV Lite** (`lite/`): app aparte solo para webOS 2.0, escrita desde cero (`com.yarcotv.lite`, servicio puerto 9298). Ver `lite/README.md`.
+  Armar: `python lite/codigo/build.py` y `python lite/codigo/mkpkg.py`. Mismas reglas: ES5, sin flexbox/gap, sin credenciales, todo en español.
+
 ## 1. Objetivo del proyecto
 
 App web empaquetada (`.ipk`) para **televisores LG con webOS 2 y 3 (modelos 2015–2016)** que reproduce la **lista IPTV propia del usuario** (cuentas Xtream Codes: TV en vivo, películas y series), con diseño al estilo de las apps de streaming (sin usar marcas de terceros).
