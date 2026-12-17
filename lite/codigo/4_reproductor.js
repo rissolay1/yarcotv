@@ -2,59 +2,75 @@
   /* ================= servicio local de la app =================
      Se enciende al abrir la app (no al reproducir), así ya está listo. En webOS 2 el chip de video no sabe leer bien
      los .mkv modernos: el servicio le entrega el mismo archivo con la cabecera corregida y hace los saltos de minuto. */
-  var SVC = { port: 0, ok: false, busy: false, wait: [], bridge: null, ver: 0 };
-  var SVC_PORT = 9298;
+  var SVC = { port: 0, ok: false, busy: false, wait: [], bridge: null, ver: 0, err: 'sin probar' };
+  var SVC_PORT = window.LT_SVCPORT || 9298;   /* solo las pruebas fuera de la TV lo cambian */
   function svcUrl(p) { return 'http://127.0.0.1:' + SVC.port + p; }
+  /* como en YarcoTV 2.1: suscripción al servicio, y /ping hasta que responda (6 intentos) */
   function svcStart(cb) {
     if (SVC.ok) { if (cb) { cb(true); } return; }
     if (cb) { SVC.wait.push(cb); }
     if (SVC.busy) { return; }
     SVC.busy = true;
-    var done = false, tm = setTimeout(function () { fin(false); }, 15000);
+    var done = false, tm = setTimeout(function () { SVC.err = 'no respondió en 10 s'; fin(false); }, 10000);
     function fin(ok) {
-      if (done) { return; } done = true; clearTimeout(tm); SVC.busy = false; SVC.ok = ok;
+      if (done) { return; } done = true; clearTimeout(tm); SVC.busy = false; SVC.ok = ok; if (ok) { SVC.err = 'listo'; }
       var w = SVC.wait; SVC.wait = [];
       for (var i = 0; i < w.length; i++) { w[i](ok); }
     }
     function ping(port, n) {
       SVC.port = port;
-      http(svcUrl('/log'), 3000, function (t) { var m = /servicio v(\d+)/.exec(t || ''); SVC.ver = m ? +m[1] : 0; fin(true); },
-        function () { if (n > 0) { setTimeout(function () { ping(port, n - 1); }, 700); } else { fin(false); } });
+      http(svcUrl('/log'), 2500, function (t) { var m = /servicio v(\d+)/.exec(t || ''); SVC.ver = m ? +m[1] : 0; fin(true); },
+        function () { if (n > 0) { setTimeout(function () { ping(port, n - 1); }, 700); } else { SVC.err = 'el puerto ' + port + ' no responde'; fin(false); } });
     }
     if (typeof PalmServiceBridge === 'undefined') { ping(SVC_PORT, 1); return; }
+    if (SVC.bridge) { try { SVC.bridge.cancel(); } catch (e) {} SVC.bridge = null; }
     /* suscripción: el servicio sigue vivo mientras la app esté abierta */
     SVC.bridge = luna('luna://com.yarcotv.lite.service/proxy', { subscribe: true }, function (r) {
       if (done) { return; }
-      if (r && r.returnValue && r.port) { ping(r.port, 6); } else { fin(false); }
+      if (r && r.returnValue && r.port) { ping(r.port, 6); } else { SVC.err = (r && (r.errorText || r.errorCode)) || 'la TV no abrió el servicio'; fin(false); }
     });
+  }
+  /* ¿sigue vivo? Si la TV lo cerró, se vuelve a abrir solo (así un corte del servicio no deja el video caído) */
+  function svcCheck(cb) {
+    if (!SVC.ok) { svcStart(cb); return; }
+    http(svcUrl('/ping'), 2500, function () { cb(true); }, function () { SVC.ok = false; SVC.err = 'se cayó: se vuelve a abrir'; svcStart(cb); });
+  }
+  /* cerrar YA las conexiones de este video con el proveedor: quedan libres para las otras TVs de la casa */
+  function svcStop(u, cb) {
+    if (!SVC.ok || !u) { if (cb) { cb(); } return; }
+    var done = false; function go() { if (!done) { done = true; if (cb) { cb(); } } }
+    http(svcUrl('/stop?u=' + encodeURIComponent(u)), 1500, go, go);
   }
   function svcGet(path, ms, ok, fail) { return httpJson(svcUrl(path), ms, ok, fail || function () { ok(null); }); }
 
   /* ================= reproductor ================= */
   var PL = null, V = null, SEQ = 0;
   var PLAYER = { el: null };
+  /* Como en YarcoTV 2.1 (que sí reproducía en webOS 2.0): UN solo <video> para toda la app. Nunca se destruye:
+     se vacía (sin enlace) y se espera 250 ms antes de darle el siguiente, para que el chip suelte el anterior. */
+  var lastClear = 0;
   function vEl() {
-    var v = document.createElement('video');
-    v.id = 'v'; v.setAttribute('preload', 'auto'); v.autoplay = true;
-    var ev = ['loadedmetadata', 'canplay', 'playing', 'waiting', 'pause', 'play', 'seeked', 'timeupdate', 'ended', 'error', 'stalled'];
-    for (var i = 0; i < ev.length; i++) { v.addEventListener(ev[i], onV, false); }
-    $('vbox').appendChild(v);
-    return v;
+    if (V) { return V; }
+    V = document.createElement('video');
+    V.id = 'v'; V.setAttribute('preload', 'auto');
+    var ev = ['loadedmetadata', 'canplay', 'playing', 'waiting', 'pause', 'play', 'seeked', 'timeupdate', 'ended', 'error', 'progress'];
+    for (var i = 0; i < ev.length; i++) { V.addEventListener(ev[i], onV, false); }
+    $('vbox').appendChild(V);
+    return V;
   }
-  /* liberar del todo el video anterior (el chip de webOS 2 solo maneja uno) */
-  function vKill() {
+  function vClear() {
     if (!V) { return; }
     try { V.pause(); } catch (e) {}
-    try { V.removeAttribute('src'); V.load(); } catch (e2) {}
-    try { V.parentNode.removeChild(V); } catch (e3) {}
-    V = null;
+    if (V.getAttribute('src')) { try { V.removeAttribute('src'); } catch (e1) {} lastClear = now(); }
+    try { V.load(); } catch (e2) {}
   }
+  function vKill() { vClear(); }
   function spin(on, msg) { var s = $('spin'); s.style.display = on ? 'block' : 'none'; $('spinT').innerHTML = on ? esc(msg || '') : ''; }
 
   function plNew(it, extra) {
     if (PL) { plStop(true); }
     PL = { it: it, seq: ++SEQ, base: 0, dur: 0, started: false, t0: now(), mode: 'direct', aSel: null, sSel: -1, tr: { a: [], s: [], got: false },
-      seekGoal: null, seekT: 0, hud: false, zone: 'bar', bf: 0, retry: 0, lastT: 0, lastMove: now(), cues: [], cueGot: {}, ext: [], live: false };
+      seekGoal: null, seekT: 0, hud: false, zone: 'bar', bf: 0, retry: 0, lastT: 0, lastMove: now(), cues: [], cueGot: {}, ext: [], live: false, tried: {}, diag: [] };
     for (var k in extra) { if (extra.hasOwnProperty(k)) { PL[k] = extra[k]; } }
     showScreen(PLAYER);
     hudBuild();
@@ -70,16 +86,21 @@
     plNew(it, { series: it.k === 'ep' ? inf : null, url: vodUrl(it), mkv: /mkv/i.test(it.ext || '') });
     if (it.k === 'movie') { vodInfo(it, function (i) { if (PL && PL.it === it) { PL.ext = i.subs || []; if (i.ext && i.ext !== it.ext) { it.ext = i.ext; PL.url = vodUrl(it); PL.mkv = /mkv/i.test(it.ext); } } }); }
     spin(true, at ? 'Continuando desde ' + clock(at) + '…' : 'Cargando…');
+    PL.wantAt = at;
     if (PL.mkv) {
       var seq = PL.seq;
-      svcStart(function (ok) { if (!PL || PL.seq !== seq) { return; } PL.mode = ok ? 'svc' : 'direct'; plOpen(at); });
-    } else { plOpen(at); }
+      svcStart(function (ok) {
+        if (!PL || PL.seq !== seq) { return; }
+        if (!ok) { PL.diag.push('servicio de la app: ' + SVC.err); PL.tried.svc = 1; }
+        PL.mode = ok ? 'svc' : 'direct'; plOpen(at);
+      });
+    } else { PL.mode = 'direct'; plOpen(at); }
   }
   /* abre el video en el segundo «at». Por el servicio, un salto entrega un MKV que empieza en ese minuto (0:00 para el chip). */
   function plOpen(at) {
     var seq = ++PL.seq;
-    vKill();   /* se suelta ya la conexión anterior (la cuenta tiene pocas) */
-    PL.started = false; PL.t0 = now(); PL.seekGoal = null; PL.native = 0; PL.lastMove = now(); PL.wantAt = at || 0; PL.lastT = 0;
+    vClear();   /* se suelta ya la conexión anterior (la cuenta tiene pocas) */
+    PL.gotData = false; PL.started = false; PL.t0 = now(); PL.seekGoal = null; PL.native = 0; PL.lastMove = now(); PL.wantAt = at || 0; PL.lastT = 0;
     if (PL.mode === 'svc') {
       var u = encodeURIComponent(PL.url), a = PL.aSel != null ? '&a=' + PL.aSel : '';
       if (at > 5) {
@@ -96,9 +117,37 @@
     vSet(PL.live ? PL.url : PL.url);
   }
   function vSet(src) {
-    vKill(); V = vEl();
-    PL.src = src;
-    try { V.src = src; V.load(); var p = V.play(); if (p && p['catch']) { p['catch'](function () {}); } } catch (e) {}
+    var seq = PL.seq, prev = PL.svcUrl;
+    vClear(); PL.src = ''; PL.svcUrl = PL.mode === 'svc' ? PL.url : '';
+    function go() {
+      if (!PL || PL.seq !== seq) { return; }
+      setTimeout(function () {
+        if (!PL || PL.seq !== seq) { return; }
+        vEl(); PL.src = src; PL.t0 = now();
+        try { V.src = src; V.load(); var p = V.play(); if (p && p['catch']) { p['catch'](function () {}); } } catch (e) {}
+      }, Math.max(0, 250 - (now() - lastClear)));
+    }
+    /* si antes iba por el servicio: primero se cierran esas conexiones con el proveedor, recién ahí se pide la nueva */
+    if (prev) { svcStop(prev, go); } else { go(); }
+  }
+  /* no abrió: probar la otra forma (como en YarcoTV 2.1). MKV: servicio → directo. MP4: directo → servicio. */
+  function routeName(m) { return m === 'svc' ? 'por el servicio de la app' : 'directo del proveedor'; }
+  function nextRoute(why) {
+    if (!PL) { return true; }
+    PL.diag.push(routeName(PL.mode) + ': ' + why);
+    PL.tried[PL.mode] = 1;
+    var other = PL.mode === 'svc' ? 'direct' : 'svc';
+    if (PL.tried[other]) { return false; }
+    if (other === 'svc') {
+      svcStart(function (ok) {
+        if (!PL) { return; }
+        if (!ok) { PL.diag.push('servicio de la app: ' + SVC.err); plFail('La TV no pudo abrir el video.'); return; }
+        PL.mode = 'svc'; spin(true, 'Probando otra forma de abrir el video…'); plOpen(PL.wantAt || 0);
+      });
+      return true;
+    }
+    PL.mode = 'direct'; spin(true, 'Probando otra forma de abrir el video…'); plOpen(PL.wantAt || 0);
+    return true;
   }
   function cur() {
     if (!PL) { return 0; }
@@ -112,7 +161,7 @@
     return d ? d + PL.base : 0;
   }
   function onV(e) {
-    if (!PL || !V || e.target !== V) { return; }
+    if (!PL || !V || e.target !== V || !PL.src || V.getAttribute('src') !== PL.src) { return; }
     var n = e.type;
     if (n === 'loadedmetadata' && PL.native > 0) {
       var t = PL.native; PL.native = 0; PL.nGoal = t;
@@ -122,6 +171,7 @@
       var g = PL.nGoal; PL.nGoal = 0;
       if ((V.currentTime || 0) < 3 && g > 10) { toast('Esta TV no pudo adelantar este video. Sigue desde el inicio.', 6000); }
     }
+    if (n === 'loadedmetadata' || n === 'progress' || n === 'canplay') { PL.gotData = true; }
     if (n === 'playing' || (n === 'timeupdate' && V.currentTime > 0.3 && !V.paused)) {
       if (!PL.started) { PL.started = true; started(); }
       spin(false);
@@ -139,8 +189,8 @@
       var code = V.error ? V.error.code : 0;
       if (PL.live) { liveNext('error ' + code); return; }
       if (!PL.started) {
-        if (PL.mode === 'svc' && !PL.triedDirect) { PL.triedDirect = true; PL.mode = 'direct'; plOpen(cur() || PL.wantAt || 0); return; }
-        plFail('La TV no pudo abrir el video (código ' + code + ').'); return;
+        if (nextRoute('código ' + code)) { return; }
+        plFail('La TV no pudo abrir el video.'); return;
       }
       reconnect('error ' + code);
     }
@@ -174,14 +224,16 @@
   /* vigilante: arranque lento, video detenido, guardado del punto */
   var WD = 0;
   function watchdog() {
-    if (!PL || SCR !== PLAYER) { return; }
+    if (!PL || SCR !== PLAYER || PL.err) { return; }   /* con el aviso en pantalla no se vigila nada */
     var t = now();
     if (!PL.started) {
-      var lim = PL.live ? 25000 : 75000;
-      if (t - PL.t0 > lim) {
+      var lim = PL.live ? 16000 : (PL.mode === 'svc' ? 75000 : 25000), el = t - PL.t0;
+      if (!PL.src) { return; }   /* todavía esperando los 250 ms o el servicio */
+      if (!PL.live && PL.mode === 'direct' && !PL.gotData && el > 15000) { if (!nextRoute('el proveedor no envió datos en 15 s')) { plFail('El video no empezó.'); } return; }
+      if (el > lim) {
         if (PL.live) { liveNext('no empezó'); return; }
-        if (PL.mode === 'svc' && !PL.triedDirect && !PL.base) { PL.triedDirect = true; PL.mode = 'direct'; plOpen(PL.wantAt || 0); return; }
-        plFail('El video no empezó en ' + Math.round(lim / 1000) + ' segundos. El servidor de la lista está respondiendo muy lento o la cuenta tiene sus conexiones ocupadas.');
+        if (nextRoute('no empezó en ' + Math.round(lim / 1000) + ' s')) { return; }
+        plFail('El video no empezó.');
       } else if (t - PL.t0 > 12000) { spin(true, 'El servidor está tardando… ' + Math.round((t - PL.t0) / 1000) + ' s'); }
       return;
     }
@@ -196,17 +248,30 @@
     var at = cur();
     toast('Reconectando… (' + PL.retry + ' de 3)');
     spin(true, 'Reconectando…');
+    if (PL.mode === 'svc') {
+      var me = PL;
+      svcCheck(function (ok) { if (PL !== me) { return; } if (!ok) { PL.mode = 'direct'; } plOpen(at); });
+      return;
+    }
     plOpen(at);
   }
   function plFail(msg) {
     if (!PL) { return; }
-    spin(false); vKill();
-    PL.err = true; PL.ef = 0;
-    var B = [{ t: 'Reintentar', ok: function () { PL.err = false; $('perr').style.display = 'none'; PL.retry = 0; PL.triedDirect = false; PL.mode = PL.mkv && SVC.ok ? 'svc' : 'direct'; spin(true, 'Cargando…'); plOpen(PL.wantAt || PL.base || 0); } }];
+    spin(false); vClear(); if (PL.svcUrl) { svcStop(PL.svcUrl); PL.svcUrl = ''; }
+    PL.err = true; PL.ef = 0; PL.src = ''; ++PL.seq;   /* nada pendiente sigue intentando detrás del aviso */
+    var me = PL;
+    var B = [{ t: 'Reintentar', ok: function () { PL.err = false; $('perr').style.display = 'none'; PL.retry = 0; PL.tried = {}; PL.diag = []; PL.mode = PL.mkv && SVC.ok ? 'svc' : 'direct'; spin(true, 'Cargando…'); plOpen(PL.wantAt || PL.base || 0); } }];
     if (!PL.live) { B.push({ t: 'Abrir en Reproductor de la TV', ok: sysOpen }); }
     B.push({ t: 'Volver', ok: plExit });
     PL.eb = B;
-    var h = '<div id="peT">No se pudo reproducir</div><div id="peM">' + esc(msg) + '</div><div id="peB">';
+    var d = PL.diag.length ? '<div id="peD">Se probó:<br>' + esc(PL.diag.join(' · ')) + '</div>' : '';
+    var h = '<div id="peT">No se pudo reproducir</div><div id="peM">' + esc(msg) + '</div>' + d + '<div id="peC"></div><div id="peB">';
+    /* ¿la cuenta está llena? (el proveedor cuenta las conexiones de todas tus TVs juntas) */
+    httpJson(api(''), 8000, function (o) {
+      var u = o && o.user_info; if (PL !== me || !PL.err || !u || !u.max_connections || !$('peC')) { return; }
+      var a = +u.active_cons || 0, m = +u.max_connections;
+      $('peC').innerHTML = 'Conexiones de la cuenta: ' + a + ' en uso de ' + m + (a >= m ? ' — la cuenta está llena: cierra la app en otra TV o espera un momento.' : '');
+    }, function () {});
     for (var i = 0; i < B.length; i++) { h += '<div class="btn" data-i="' + i + '">' + esc(B[i].t) + '</div>'; }
     $('perr').innerHTML = h + '</div>'; $('perr').style.display = 'block';
     $('peB').onmouseover = function (e) { var i = hitIdx(e, $('peB')); if (i >= 0) { PL.ef = i; errPaint(); } };
@@ -236,7 +301,8 @@
     if (!PL) { return; }
     if (!PL.live && PL.started) { histSave(PL.it, PL.seekGoal != null ? PL.seekGoal : cur(), dur()); }
     clearTimeout(PL.seekT); clearTimeout(PL.hudT); clearInterval(PL.subT);
-    vKill(); spin(false); $('perr').style.display = 'none'; $('subs').innerHTML = '';
+    vClear(); if (PL.svcUrl) { svcStop(PL.svcUrl); }
+    spin(false); $('perr').style.display = 'none'; $('subs').innerHTML = '';
     PL = null;
   }
   function plExit() {

@@ -88,13 +88,11 @@
 
   /* ================= agregar lista (con el celular o a mano) ================= */
   var LOGIN = { el: null, f: 0, items: [] };
-  var NTFY = window.LT_NTFY || 'http://ntfy.sh';   /* http: las TVs antiguas no reconocen el certificado; el contenido va cifrado */
-  var PHONE = window.LT_PHONE || 'https://raw.githack.com/rissolay1/yarcotv/main/web/lista.html';
-  var QRS = { t: 0 };
+  var QRS = { br: null };
   LOGIN.enter = function (arg) {
     LOGIN.canBack = !!(arg && arg.back) && !!acct;
     LOGIN.el.innerHTML = '<div id="lgQr"><div id="lgQrT">Usa tu celular</div><canvas id="lgQrC" width="360" height="360"></canvas>' +
-      '<div class="lgH">1. Escanea el código con la cámara del celular.</div><div class="lgH">2. Escribe tu lista y toca «Enviar a la TV».</div><div id="lgQrS"></div></div>' +
+      '<div class="lgH">1. Conecta el celular al mismo WiFi que la TV.</div><div class="lgH">2. Escanea el código y escribe tu lista.</div><div id="lgQrU"></div><div id="lgQrS"></div></div>' +
       '<div id="lgBox"><div id="lgLogo">YarcoTV <b>Lite</b></div><div id="lgSub">Para TVs LG con webOS 2.0. Ingresa los datos de tu lista IPTV (Xtream) o usa el código QR.</div>' +
       '<input class="inp" id="lgH" placeholder="Servidor (ej. http://servidor.com:80)" autocomplete="off">' +
       '<input class="inp" id="lgU" placeholder="Usuario" autocomplete="off">' +
@@ -145,57 +143,34 @@
     else if (k === KEY.BACK || k === KEY.ESC) { if (LOGIN.canBack) { showScreen(MAIN); } else { askExit(); } return; }
     lgPaint();
   };
-  /* el celular cifra los datos con la clave del QR y los deja en un canal de paso (ntfy.sh); la TV los recoge */
-  function rnd(n) { var c = 'abcdefghijkmnpqrstuvwxyz23456789', s = ''; for (var i = 0; i < n; i++) { s += c.charAt(Math.floor(Math.random() * c.length)); } return s; }
-  function imul(a, b) { var ah = (a >>> 16) & 65535, al = a & 65535, bh = (b >>> 16) & 65535, bl = b & 65535; return ((al * bl) + (((ah * bl + al * bh) << 16) >>> 0)) | 0; }
-  function keyStream(key, n) {
-    var s = 2166136261, i, out = [];
-    for (i = 0; i < key.length; i++) { s = imul(s ^ key.charCodeAt(i), 16777619) >>> 0; }
-    if (!s) { s = 1; }
-    for (i = 0; i < n; i++) { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; out.push(s & 255); }
-    return out;
-  }
-  function unseal(txt, key) {
-    try {
-      if (String(txt).indexOf('yv1:') !== 0) { return null; }
-      var raw = atob(String(txt).slice(4)), ks = keyStream(key, raw.length), o = '';
-      for (var i = 0; i < raw.length; i++) { o += String.fromCharCode(raw.charCodeAt(i) ^ ks[i]); }
-      return JSON.parse(decodeURIComponent(escape(o)));
-    } catch (e) { return null; }
-  }
   function qrDraw(cv, text) {
     var q = new RTQR(-1, 1); q.addData(text); q.make();
     var n = q.getModuleCount(), quiet = 3, tot = n + quiet * 2, px = Math.floor(cv.width / tot), off = Math.floor((cv.width - px * tot) / 2), g = cv.getContext('2d');
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#000000';
     for (var r = 0; r < n; r++) { for (var c = 0; c < n; c++) { if (q.isDark(r, c)) { g.fillRect(off + (c + quiet) * px, off + (r + quiet) * px, px, px); } } }
   }
+  /* Como en YarcoTV 2.1: el servicio de la TV abre una página en la IP de la TV (red de casa). El QR lleva a esa
+     página; el celular manda los datos directo a la TV y llegan aquí por la suscripción. Nada pasa por internet. */
   function qrStart() {
     qrStop();
     var box = $('lgQr'); if (!box || typeof RTQR === 'undefined') { if (box) { box.style.display = 'none'; } return; }
-    QRS.topic = 'yarcotv-' + rnd(20); QRS.key = rnd(20); QRS.since = Math.floor(now() / 1000) - 10; QRS.busy = false;
-    var url = PHONE + '#t=' + QRS.topic + '&k=' + QRS.key + (window.LT_NTFY ? '&n=' + encodeURIComponent(NTFY) : '');
-    try { qrDraw($('lgQrC'), url); } catch (e) { box.style.display = 'none'; return; }
-    $('lgQrS').innerHTML = 'Esperando los datos del celular…';
-    var mine = QRS.topic;
-    QRS.t = setInterval(function () {
-      if (QRS.busy || QRS.topic !== mine) { return; }
-      QRS.busy = true;
-      http(NTFY + '/' + mine + '/json?poll=1&since=' + QRS.since, 10000, function (t) {
-        QRS.busy = false;
-        var lines = String(t || '').split(/\r?\n/), j, m, a;
-        for (j = 0; j < lines.length; j++) {
-          try { m = JSON.parse(lines[j]); } catch (e) { continue; }
-          if (!m || m.event !== 'message') { continue; }
-          a = unseal(m.message, QRS.key);
-          if (a && a.host && a.user && a.pass && QRS.topic === mine) {
-            qrStop(); $('lgQrS').innerHTML = 'Datos recibidos. Conectando…';
-            $('lgH').value = a.host; $('lgU').value = a.user; $('lgP').value = a.pass; lgGo(); return;
-          }
-        }
-      }, function () { QRS.busy = false; });
-    }, 3000);
+    var st = $('lgQrS');
+    st.innerHTML = 'Preparando…';
+    if (typeof PalmServiceBridge === 'undefined' && !window.LT_LINK) { st.innerHTML = 'El código QR solo funciona en la TV.'; return; }
+    function msg(r) {
+      if (!LOGIN.el || !$('lgQrS')) { return; }
+      if (!r || r.returnValue === false) { $('lgQrS').innerHTML = 'No se pudo preparar el código: ' + esc((r && r.errorText) || 'el servicio de la app no respondió') + '. Escribe los datos con el control.'; return; }
+      if (r.url) { try { qrDraw($('lgQrC'), r.url); } catch (e) {} $('lgQrU').innerHTML = esc(r.url); $('lgQrS').innerHTML = 'Esperando los datos del celular…'; }
+      else if (r.ip === '') { $('lgQrS').innerHTML = 'La TV no tiene conexión de red.'; }
+      if (r.data && r.data.host && r.data.user && r.data.pass) {
+        $('lgQrS').innerHTML = 'Datos recibidos. Conectando…';
+        $('lgH').value = r.data.host; $('lgU').value = r.data.user; $('lgP').value = r.data.pass; lgGo();
+      }
+    }
+    if (window.LT_LINK) { window.LT_LINK(msg); return; }   /* solo en pruebas fuera de la TV */
+    QRS.br = luna('luna://com.yarcotv.lite.service/start', { subscribe: true }, msg);
   }
-  function qrStop() { clearInterval(QRS.t); QRS.t = 0; QRS.topic = ''; }
+  function qrStop() { if (QRS.br) { try { QRS.br.cancel(); } catch (e) {} QRS.br = null; } }
 
   /* ================= pantalla principal: menú a la izquierda + vista ================= */
   var NAV = [{ id: 'home', t: 'Inicio' }, { id: 'movie', t: 'Películas' }, { id: 'series', t: 'Series' }, { id: 'live', t: 'TV en vivo' },

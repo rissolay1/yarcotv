@@ -1,7 +1,7 @@
 /* YarcoTV Lite - arranque: usa la versión instalada o una actualización ya descargada (más nueva). ES5. */
 (function () {
   'use strict';
-  var BUNDLED = '1.0.0';
+  var BUNDLED = '1.0.1';
   var FILES = ['body.html', 'app.css', 'qr.js', 'app.js'];
   function cmp(a, b) {
     a = String(a || '0').split('.'); b = String(b || '0').split('.');

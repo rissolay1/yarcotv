@@ -19,7 +19,8 @@ b { font-weight: 700; }
 #lgQrT { font-size: 38px; font-weight: 700; margin-bottom: 24px; }
 #lgQrC { width: 360px; height: 360px; border-radius: 10px; }
 .lgH { color: #bbb; font-size: 26px; margin-top: 14px; }
-#lgQrS { color: #46d369; font-size: 26px; margin-top: 18px; }
+#lgQrU { color: #fff; font-size: 28px; font-weight: 700; margin-top: 16px; word-wrap: break-word; }
+#lgQrS { color: #46d369; font-size: 26px; margin-top: 12px; }
 #lgBox { position: absolute; left: 820px; top: 150px; width: 900px; }
 #lgLogo { font-size: 64px; font-weight: 700; color: #e50914; margin-bottom: 10px; }
 #lgLogo b, #navLogo b { color: #fff; font-weight: 300; }
@@ -112,7 +113,9 @@ b { font-weight: 700; }
 #spinT { margin-top: 26px; font-size: 30px; color: #ddd; text-shadow: 0 0 5px #000; }
 #perr { display: none; position: absolute; left: 460px; top: 330px; width: 1000px; padding: 50px 60px; background: rgba(20,20,26,.96); border-radius: 14px; }
 #peT { font-size: 42px; font-weight: 700; margin-bottom: 18px; }
-#peM { font-size: 28px; color: #ccc; line-height: 1.45; margin-bottom: 36px; }
+#peM { font-size: 28px; color: #ccc; line-height: 1.45; margin-bottom: 18px; }
+#peD { font-size: 22px; color: #999; line-height: 1.4; margin-bottom: 12px; }
+#peC { font-size: 24px; color: #f5c518; line-height: 1.4; margin-bottom: 30px; }
 
 /* ventana de opciones y avisos */
 #pop { display: none; position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: rgba(0,0,0,.6); }

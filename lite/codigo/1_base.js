@@ -4,7 +4,7 @@
    van directo al reproductor de la TV. Pantallas livianas: solo se dibujan las tarjetas que se ven. */
 (function () {
   'use strict';
-  var VERSION = '1.0.0';
+  var VERSION = '1.0.1';
   var UPD = window.LT_UPD || 'https://raw.githubusercontent.com/rissolay1/yarcotv/main/lite/app/';
   var KEY = { L: 37, U: 38, R: 39, D: 40, OK: 13, BACK: 461, ESC: 27, BS: 8, PLAY: 415, PAUSE: 19, PP: 10252, STOP: 413,
     FF: 417, RW: 412, CHU: 33, CHD: 34, RED: 403, GREEN: 404, YELLOW: 405, BLUE: 406 };

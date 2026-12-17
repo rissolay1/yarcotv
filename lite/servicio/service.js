@@ -21,15 +21,18 @@ var http = require('http');
 var zlib = require('zlib');
 var https = require('https');
 var urlm = require('url');
+var os = require('os');
+var qs = require('querystring');
+var crypto = require('crypto');
 var Service;
 try { Service = require('webos-service'); } catch (e) { Service = null; }
 
-var VER = 1;
+var VER = 2;
 var SS_CAP = 4200000000;
 var READ_AHEAD = 16777216;   /* 16 MB por conexión */
 var SSF = {};   /* por video: bytes ya enviados a la TV y cuándo (la app ve si siguen llegando datos) */
 var BIG = 4294967296;          /* 4 GB: más allá, el chip de webOS 2.0 no salta dentro del archivo */
-var PPORT = 9298;   /* YarcoTV Lite: otro puerto que YarcoTV (9198), así las dos apps conviven */
+var PPORT = +process.env.LT_PPORT || 9298;   /* YarcoTV Lite: otro puerto que YarcoTV (9198), así las dos apps conviven */
 var HEADLEN = 262144;          /* se lee lo primero del archivo (cabecera, pistas y SeekHead) */
 var svc = null, pserver = null, psubs = {}, pkeep = null;
 
@@ -157,7 +160,7 @@ function mkvInfo(u, ua, cb, headSrc) {
       return;
     }
     try {
-      var e = el(b, 0); if (!e || e.id !== 0x1A45DFA3) { done('no es MKV'); return; }
+      var e = el(b, 0); if (!e || e.id !== 0x1A45DFA3) { I.mkv = false; done('no es MKV'); return; }
       var seg = el(b, e.data + e.size); if (!seg || seg.id !== ID_SEG) { done('sin Segment'); return; }
       var segData = seg.data, i = segData, heads = [], tracks = null, sz0 = vint(b, seg.at + 4, false);
       I.segData = segData; I.segSize = { at: seg.at + 4, len: sz0 ? sz0.l : 0 };
@@ -525,7 +528,7 @@ function mkvHandle(req, res, q) {
     {
       if (err || !I) { logAdd('#' + id + ' proveedor: ' + (err ? err.message : 'sin cabecera')); try { res.writeHead(502, { 'Access-Control-Allow-Origin': '*' }); res.end(); } catch (e0) {} return; }
       var h = { 'Accept-Ranges': 'bytes', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-cache',
-        'Content-Type': r.headers['content-type'] && !/octet|text|html/i.test(r.headers['content-type']) ? r.headers['content-type'] : 'video/x-matroska' };
+        'Content-Type': r.headers['content-type'] && !/octet|text|html/i.test(r.headers['content-type']) ? r.headers['content-type'] : (I.mkv === false || /\.mp4(\?|$)/i.test(u) ? 'video/mp4' : 'video/x-matroska') };
       if (r.headers['content-length']) { h['Content-Length'] = r.headers['content-length']; }
       if (r.headers['content-range']) { h['Content-Range'] = r.headers['content-range']; }
       var pos = 0, cr = /bytes (\d+)-/.exec(r.headers['content-range'] || '');
@@ -583,6 +586,9 @@ function handle(req, res) {
     if (p === '/ping') { res.writeHead(200, { 'Content-Type': 'text/plain', 'Access-Control-Allow-Origin': '*' }); res.end('ok'); return; }
     if (p === '/log') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Access-Control-Allow-Origin': '*' }); res.end('servicio v' + VER + '\n' + LOG.join('\n')); return; }   /* la primera línea siempre dice la versión (la app la lee) */
     if (p === '/mkv') { mkvHandle(req, res, q.query); return; }
+    /* la app dejó este video (salir, reintentar, otro capítulo): se cierran YA sus conexiones con el proveedor,
+       así quedan libres para las otras TVs de la casa (la cuenta permite pocas y las comparten todas) */
+    if (p === '/stop') { var su = String(q.query.u || ''), n0 = stopAll(su); json(res, { ok: true, cerradas: n0 }); return; }
     if (p === '/mkvinfo') {
       var u = String(q.query.u || '');
       mkvInfo(u, req.headers['user-agent'], function (I) {
@@ -611,6 +617,103 @@ function handle(req, res) {
     res.writeHead(404, { 'Access-Control-Allow-Origin': '*' }); res.end();
   } catch (e) { logAdd('error en ' + p + ': ' + e.message); try { res.writeHead(500, { 'Access-Control-Allow-Origin': '*' }); res.end(); } catch (e2) {} }
 }
+function stopAll(u) {
+  var n = 0, k, L, i;
+  for (k in ACT) {
+    if (!ACT.hasOwnProperty(k) || (u && k !== u)) { continue; }
+    L = ACT[k].slice(); for (i = 0; i < L.length; i++) { try { L[i].kill(); n++; } catch (e) {} }
+  }
+  if (n) { logAdd(n + ' conexión(es) con el proveedor cerradas a pedido de la app'); }
+  return n;
+}
+
+/* ===================== registro de la lista desde el celular (como en YarcoTV 2.1) =====================
+   La TV abre una página en su propia IP de la red de casa (http://IP:9297/código). El celular, en el mismo WiFi,
+   la abre con el QR y manda los datos directo a la TV. Nada pasa por internet. */
+var LPORT = +process.env.LT_LPORT || 9297, lserver = null, ltoken = '', lsubs = {}, lkeep = null;
+function lanIp() {
+  var nets = os.networkInterfaces(), k, i, a, best = '';
+  for (k in nets) {
+    if (!nets.hasOwnProperty(k)) { continue; }
+    for (i = 0; i < nets[k].length; i++) {
+      a = nets[k][i];
+      if (a.family === 'IPv4' && !a.internal) { if (!best || /^(eth|wlan|en|wl)/.test(k)) { best = a.address; } }
+    }
+  }
+  return best;
+}
+function hesc(x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function lpage(msg, ok) {
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<title>YarcoTV Lite</title><style>' +
+    'body{margin:0;background:#141414;color:#fff;font-family:-apple-system,Roboto,Arial,sans-serif;padding:22px}' +
+    'h1{color:#e50914;font-size:30px;margin:0 0 4px}h1 b{color:#fff;font-weight:300}p{color:#aaa;font-size:15px;line-height:1.4}' +
+    'span{display:block;font-size:14px;color:#bbb;margin:14px 0 6px}' +
+    'input{width:100%;box-sizing:border-box;padding:14px;font-size:17px;border-radius:10px;border:1px solid #444;background:#1c1c1c;color:#fff}' +
+    'button{width:100%;margin-top:22px;padding:16px;font-size:18px;font-weight:bold;border:0;border-radius:12px;background:#e50914;color:#fff}' +
+    '.ok{background:#173d1c;border:1px solid #2f7a38;padding:16px;border-radius:12px;color:#d7ffd9;font-size:17px}' +
+    '.er{background:#3d1717;border:1px solid #7a2f2f;padding:16px;border-radius:12px;color:#ffd7d7}' +
+    '</style></head><body><h1>YarcoTV <b>Lite</b></h1>' +
+    (msg ? '<div class="' + (ok ? 'ok' : 'er') + '">' + hesc(msg) + '</div>' : '') +
+    '<p>Escribe aqu&iacute; los datos de tu lista IPTV y toca &laquo;Enviar a la TV&raquo;. Funciona solo dentro de tu red de casa (el celular en el mismo WiFi que la TV).</p>' +
+    '<form method="POST" action="/' + ltoken + '">' +
+    '<span>Servidor, o pega el enlace completo (get.php?username=...&amp;password=...)</span><input type="text" name="host" placeholder="http://servidor.com:8080" autocapitalize="off" autocorrect="off">' +
+    '<span>Usuario</span><input type="text" name="user" autocapitalize="off" autocorrect="off">' +
+    '<span>Contrase&ntilde;a</span><input type="text" name="pass" autocapitalize="off" autocorrect="off">' +
+    '<button type="submit">Enviar a la TV</button></form></body></html>';
+}
+function lparse(f) {
+  var h = String(f.host || '').replace(/^\s+|\s+$/g, ''), us = String(f.user || '').replace(/^\s+|\s+$/g, ''), p = String(f.pass || '').replace(/^\s+|\s+$/g, '');
+  var mu = /[?&]username=([^&\s]+)/.exec(h), mp = /[?&]password=([^&\s]+)/.exec(h);
+  if (mu && !us) { try { us = decodeURIComponent(mu[1]); } catch (e) { us = mu[1]; } }
+  if (mp && !p) { try { p = decodeURIComponent(mp[1]); } catch (e2) { p = mp[1]; } }
+  var mh = /^(https?:\/\/[^\/?#\s]+)/i.exec(h);
+  if (mh) { h = mh[1]; } else if (h && !/^https?:\/\//i.test(h)) { h = 'http://' + h.replace(/[\/?#].*$/, ''); }
+  if (!h || !us || !p) { return { err: 'Falta el servidor, el usuario o la contraseña.' }; }
+  return { kind: 'xtream', host: h, user: us, pass: p };
+}
+function lpush(d) { var k, n = 0; for (k in lsubs) { if (lsubs.hasOwnProperty(k)) { try { lsubs[k].respond({ returnValue: true, data: d }); n++; } catch (e) {} } } return n; }
+function linkStart(cb) {
+  if (lserver) { cb(null); return; }
+  ltoken = crypto.randomBytes(4).toString('hex');
+  var s = http.createServer(function (req, res) {
+    try {
+      var path = (req.url || '').split('?')[0];
+      if (path !== '/' + ltoken) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Escanea el código QR que aparece en la TV.'); return; }
+      if (req.method === 'POST') {
+        var body = '';
+        req.on('data', function (c) { body += c; if (body.length > 20000) { try { req.connection.destroy(); } catch (e) {} } });
+        req.on('end', function () {
+          var d = lparse(qs.parse(body)), html;
+          if (d.err) { html = lpage(d.err, false); }
+          else { html = lpush(d) ? lpage('Listo: cuenta ' + d.user + ' enviada a la TV.', true) : lpage('La TV no está esperando datos. Vuelve a abrir la pantalla del código QR en la TV.', false); }
+          logAdd('registro por QR: ' + (d.err ? 'datos incompletos' : 'cuenta recibida'));
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(html);
+        });
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(lpage('', false));
+    } catch (e3) { try { res.writeHead(500); res.end(); } catch (e4) {} }
+  });
+  s.on('error', function (e) { if (lserver === s) { lserver = null; } cb(e); cb = function () {}; });
+  s.listen(LPORT, function () { lserver = s; logAdd('registro por QR listo en el puerto ' + LPORT); cb(null); cb = function () {}; });
+}
+function linkStopIfIdle() {
+  var k; for (k in lsubs) { if (lsubs.hasOwnProperty(k)) { return; } }
+  if (lserver) { try { lserver.close(); } catch (e) {} lserver = null; }
+  if (lkeep) { try { lkeep.complete(); } catch (e2) {} lkeep = null; }
+}
+function onStart(message) {
+  linkStart(function (err) {
+    if (err) { message.respond({ returnValue: false, errorText: 'No se pudo abrir el puerto ' + LPORT + ': ' + (err.code || err.message) }); return; }
+    var addr = lanIp();
+    if (message.isSubscription) { lsubs[message.uniqueToken] = message; }
+    if (!lkeep && svc && svc.activityManager && svc.activityManager.create) { try { svc.activityManager.create('yarcotvLiteLink', function (a) { lkeep = a; }); } catch (e) {} }
+    message.respond({ returnValue: true, ip: addr, port: LPORT, url: addr ? ('http://' + addr + ':' + LPORT + '/' + ltoken) : '' });
+  });
+}
+function onStartCancel(message) { delete lsubs[message.uniqueToken]; linkStopIfIdle(); }
+
 function startLocal(cb) {
   if (pserver) { cb(null); return; }
   pserver = http.createServer(handle);
@@ -640,7 +743,9 @@ process.on('uncaughtException', function (e) { try { logAdd('error interno: ' + 
 if (Service) {
   svc = new Service('com.yarcotv.lite.service');
   svc.register('proxy', onProxy, onProxyCancel);
+  svc.register('start', onStart, onStartCancel);
   svc.register('log', onLog);
 }
 if (!Service && process.env.RT_PROXY_TEST) { startLocal(function (e) { console.log('servicio de prueba', e || 'ok'); }); }
-module.exports = { _test: { mkvInfo: mkvInfo, patchChunk: patchChunk, safeUrl: safeUrl, SubCol: SubCol, TsFix: TsFix, INFO: INFO, el: el } };
+if (!Service && process.env.RT_LINK_TEST) { linkStart(function (e) { console.log('registro de prueba', e || 'ok', 'http://' + (lanIp() || '127.0.0.1') + ':' + LPORT + '/' + ltoken); }); }
+module.exports = { _test: { onStart: onStart, onStartCancel: onStartCancel, lparse: lparse, stopAll: stopAll, mkvInfo: mkvInfo, patchChunk: patchChunk, safeUrl: safeUrl, SubCol: SubCol, TsFix: TsFix, INFO: INFO, el: el } };

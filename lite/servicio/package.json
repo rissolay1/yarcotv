@@ -1,6 +1,6 @@
 {
   "name": "com.yarcotv.lite.service",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "YarcoTV Lite - servicio local de video (webOS 2.0)",
   "main": "service.js"
 }
