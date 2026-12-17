@@ -130,7 +130,7 @@ b { font-weight: 700; }
 #hudB .btn { font-size: 26px; padding: 13px 28px; background: rgba(42,42,49,.92); }
 #hudB .btn.f { background: #fff; }
 #spin { display: none; position: absolute; left: 0; top: 440px; width: 1920px; text-align: center; }
-#spinC { width: 90px; height: 90px; margin: 0 auto; border: 9px solid rgba(255,255,255,.2); border-top-color: #e50914; border-radius: 50%; -webkit-animation: rot 1s linear infinite; }
+#spinC { width: 96px; height: 96px; margin: 0 auto; border: 7px solid rgba(229,9,20,.18); border-top-color: #e50914; border-right-color: #e50914; border-radius: 50%; -webkit-animation: rot 1s linear infinite; }
 @-webkit-keyframes rot { to { -webkit-transform: rotate(360deg); } }
 #spinT { margin-top: 26px; font-size: 30px; color: #ddd; text-shadow: 0 0 5px #000; }
 #perr { display: none; position: absolute; left: 460px; top: 330px; width: 1000px; padding: 50px 60px; background: rgba(20,20,26,.96); border-radius: 14px; }

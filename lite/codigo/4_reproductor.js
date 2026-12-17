@@ -361,7 +361,7 @@
     if (Math.abs(g - cur()) < 2) { PL.seekGoal = null; barPaint(); return; }
     PL.wantAt = g;
     histSave(PL.it, g, dur());
-    if (PL.mode === 'svc' || !PL.started) { spin(true, 'Yendo a ' + clock(g) + '…'); plOpen(g); }
+    if (PL.mode === 'svc' || !PL.started) { spin(true); plOpen(g); }
     else {
       PL.seekGoal = null; PL.nGoal = g;
       try { V.currentTime = Math.max(0, g - PL.base); } catch (e) {}
