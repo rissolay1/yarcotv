@@ -38,7 +38,8 @@
   function clearCache() { CACHE = {}; CORDER = []; INFO = {}; }
   function remember(k, v) { if (!CACHE[k]) { CORDER.push(k); } CACHE[k] = v; while (CORDER.length > 16) { delete CACHE[CORDER.shift()]; } }
   function cached(k, url, ms, map, cb) {
-    if (CACHE[k]) { cb(null, CACHE[k]); return; }
+    /* siempre en diferido: las pantallas terminan de armarse antes de recibir la lista (si no, Películas se rompía cuando Inicio ya la había pedido) */
+    if (CACHE[k]) { var hit = CACHE[k]; setTimeout(function () { cb(null, hit); }, 0); return; }
     if (WAIT[k]) { WAIT[k].push(cb); return; }
     WAIT[k] = [cb];
     var mine = SRC;

@@ -179,7 +179,7 @@
   MAIN.reset = function () { MAIN.views = {}; MAIN.nf = 0; MAIN.zone = 'nav'; MAIN.view = null; };
   MAIN.enter = function () {
     if (!$('nav')) {
-      MAIN.el.innerHTML = '<div id="nav"><div id="navLogo">YarcoTV <b>Lite</b></div><div id="navL"></div><div id="navA"></div></div><div id="view"></div>';
+      MAIN.el.innerHTML = '<div id="view"></div><div id="nav"><div id="navLogo">YARCOTV <b>LITE</b></div><div id="navL"></div><div id="navA"></div></div>';
       var h = '';
       for (var i = 0; i < NAV.length; i++) { h += '<div class="nv" data-i="' + i + '">' + NAV[i].t + '</div>'; }
       $('navL').innerHTML = h;
@@ -206,14 +206,14 @@
   }
   MAIN.key = function (k) {
     if (MAIN.zone === 'nav') {
-      if (k === KEY.U && MAIN.nf > 0) { openView(MAIN.nf - 1, false); }
-      else if (k === KEY.D && MAIN.nf < NAV.length - 1) { openView(MAIN.nf + 1, false); }
-      else if ((k === KEY.R || k === KEY.OK) && MAIN.view.canEnter()) { MAIN.zone = 'view'; navPaint(); }
+      if (k === KEY.L && MAIN.nf > 0) { openView(MAIN.nf - 1, false); }
+      else if (k === KEY.R && MAIN.nf < NAV.length - 1) { openView(MAIN.nf + 1, false); }
+      else if ((k === KEY.D || k === KEY.OK) && MAIN.view.canEnter()) { MAIN.zone = 'view'; navPaint(); }
       else if (k === KEY.BACK || k === KEY.ESC) { if (MAIN.nf !== 0) { openView(0, false); } else { askExit(); } }
       return;
     }
     if (k === KEY.BACK || k === KEY.ESC) { if (!MAIN.view.back || !MAIN.view.back()) { MAIN.zone = 'nav'; navPaint(); } return; }
-    if (MAIN.view.key(k) === 'L') { MAIN.zone = 'nav'; navPaint(); }
+    if (MAIN.view.key(k) === 'U') { MAIN.zone = 'nav'; navPaint(); }
   };
   function viewBox(cls1) { var d = document.createElement('div'); d.className = 'vw ' + (cls1 || ''); d.style.display = 'none'; $('view').appendChild(d); return d; }
   function basicView(box) {
@@ -226,33 +226,114 @@
   }
 
   var VIEWS = {};
-  /* ---------- Inicio: Continuar viendo + Mi lista ---------- */
+  /* ---------- Inicio (como YarcoTV): destacada arriba + filas Continuar viendo, Mi lista y la primera categoría de películas y de series ---------- */
   VIEWS.home = function () {
-    var box = viewBox('home'), v = basicView(box);
-    box.innerHTML = '<div class="vh">Continuar viendo</div><div class="gr1" id="hmC"></div><div class="vh">Mi lista</div><div class="gr1" id="hmF"></div><div id="hmE" class="empty"></div>';
-    var gc = new Grid($('hmC'), 7, 1, posterCard), gf = new Grid($('hmF'), 7, 1, posterCard), rows = [gc, gf];
-    v.r = 0;
-    gc.onOk = function (h) { var it = h.it; if (it.k === 'ep') { playVod(it, null, true); } else { showScreen(DET, it); } };
-    gf.onOk = function (it) { openItem(it); };
-    gc.onHover = function () { v.r = 0; MAIN.zone = 'view'; v.focus(true); navPaint(); };
-    gf.onHover = function () { v.r = 1; MAIN.zone = 'view'; v.focus(true); navPaint(); };
-    v.refresh = function () {
-      var h = hist(), c = [], i;
+    var box = viewBox('home'), v = basicView(box), extra = [], heroIt = null, heroInf = null;
+    box.innerHTML = '<div id="hmHb"></div><div id="hmHs"></div><div id="hmW"><div id="hmH"><div id="hmK"></div><div id="hmT"></div><div id="hmM"></div><div id="hmP"></div><div id="hmB">' +
+      '<div class="btn pri" data-i="0">▶ Reproducir</div><div class="btn" data-i="1">ⓘ Más información</div></div></div><div id="hmR"></div><div id="hmE" class="empty"></div></div>';
+    v.r = -1; v.hb = 0; v.rows = [];
+    function rowOk(it) { if (it && it.it) { it = it.it; } openItem(it); }
+    function heroPlay() {
+      var it = heroIt; if (!it) { return; }
+      if (it.k === 'series') { showScreen(DET, it); return; }
+      var h = histPos(it); playVod(it, it.k === 'ep' ? null : heroInf, !!(h && !h.done && h.pos > 30));
+    }
+    function heroMore() {
+      var it = heroIt; if (!it) { return; }
+      if (it.k === 'ep') { showScreen(DET, { k: 'series', id: it.sid, name: it.sname, img: it.simg }); return; }
+      showScreen(DET, it);
+    }
+    function setHero(it) {
+      if (!it) { $('hmH').style.display = 'none'; heroIt = null; return; }
+      if (heroIt && heroIt.k === it.k && heroIt.id === it.id) { return; }
+      heroIt = it; heroInf = null; $('hmH').style.display = '';
+      var ep = it.k === 'ep';
+      $('hmK').innerHTML = ep || it.k === 'series' ? 'SERIE' : 'PELÍCULA';
+      $('hmT').innerHTML = esc(ep ? it.sname : it.name) + (ep ? ' <span class="dim">T' + it.season + ':E' + it.num + '</span>' : '');
+      $('hmM').innerHTML = ''; $('hmP').innerHTML = '';
+      $('hmHb').style.backgroundImage = (ep ? it.simg : it.img) ? 'url("' + String(small(ep ? it.simg : it.img, 'w342')).replace(/"/g, '%22') + '")' : 'none';
+      cls($('hmHb'), 'poster', true);
+      var want = it, go = function (inf) {
+        if (heroIt !== want || !inf) { return; }
+        heroInf = inf; var m = [];
+        if (parseFloat(inf.rating) > 0) { m.push('<span class="rt">★ ' + esc(inf.rating) + '</span>'); } if (inf.year) { m.push(inf.year); } if (inf.genre) { m.push(esc(inf.genre)); }
+        $('hmM').innerHTML = m.join('   '); $('hmP').innerHTML = esc(inf.plot || '');
+        if (inf.back) { $('hmHb').style.backgroundImage = 'url("' + String(small(inf.back, 'w780')).replace(/"/g, '%22') + '")'; cls($('hmHb'), 'poster', false); }
+      };
+      if (ep) { seriesInfo({ k: 'series', id: it.sid, name: it.sname, img: it.simg }, go); } else if (it.k === 'series') { seriesInfo(it, go); } else { vodInfo(it, go); }
+    }
+    function build() {
+      var h = hist(), c = [], i, R = [];
       for (i = 0; i < h.length; i++) { if (!h[i].done && h[i].pos > 0) { var x = h[i].it; x._prog = h[i].dur ? Math.round(h[i].pos * 100 / h[i].dur) : 0; c.push({ it: x, k: x.k, img: x.img, simg: x.simg, sname: x.sname, season: x.season, num: x.num, name: x.name, _prog: x._prog }); } }
-      gc.set(c, gc.f); gf.set(favs(), gf.f);
-      var none = !c.length && !gf.list.length, hs = box.getElementsByClassName('vh');
-      hs[0].style.display = c.length ? '' : 'none'; $('hmC').style.display = c.length ? '' : 'none';
-      hs[1].style.display = gf.list.length ? '' : 'none'; $('hmF').style.display = gf.list.length ? '' : 'none';
-      $('hmE').innerHTML = none ? '<div class="vh">Bienvenido a YarcoTV Lite</div>Aquí aparecerá lo que empieces a ver y lo que agregues a «Mi lista».<br>Entra a «Películas», «Series» o «TV en vivo» desde el menú de la izquierda.' : '';
-      if (!rows[v.r].list.length) { v.r = c.length ? 0 : 1; }
+      if (c.length) { R.push({ t: 'Continuar viendo', l: c }); }
+      var fv = favs(); if (fv.length) { R.push({ t: 'Mi lista', l: fv }); }
+      for (i = 0; i < extra.length; i++) { R.push(extra[i]); }
+      var html = ''; for (i = 0; i < R.length; i++) { html += '<div class="vh">' + esc(R[i].t) + '</div><div class="gr1" id="hmG' + i + '"></div>'; }
+      $('hmR').innerHTML = html;
+      var old = v.rows; v.rows = [];
+      for (i = 0; i < R.length; i++) {
+        (function (i) {
+          var g = new Grid($('hmG' + i), 8, 1, posterCard);
+          g.onOk = rowOk;
+          g.onHover = function () { v.r = i; MAIN.zone = 'view'; v.focus(true); navPaint(); };
+          g.title = R[i].t; v.rows.push(g);
+          var f0 = 0; for (var j = 0; j < old.length; j++) { if (old[j].title === R[i].t) { f0 = old[j].f; } }
+          g.set(R[i].l, f0);
+        })(i);
+      }
+      var first = c.length ? c[0].it : (fv.length ? fv[0] : (extra.length && extra[0].l.length ? extra[0].l[0] : null));
+      setHero(first);
+      if (v.r >= v.rows.length) { v.r = v.rows.length - 1; }
+      if (v.r < 0 && !heroIt) { v.r = v.rows.length ? 0 : -1; }
+      $('hmE').innerHTML = !R.length && !heroIt ? '<div class="vh">Bienvenido a YarcoTV Lite</div>Aquí aparecerá lo que empieces a ver y lo que agregues a «Mi lista».<br>Entra a «Películas», «Series» o «TV en vivo» desde el menú de arriba.' : '';
+      scroll();
+    }
+    function scroll() {
+      var w = $('hmW'), top = 0;
+      if (v.r > 0) { var hs = $('hmR').getElementsByClassName('vh'); if (hs[v.r]) { top = hs[v.r].offsetTop - 150; } }
+      w.style.top = -Math.max(0, top) + 'px';
+      $('hmHb').style.display = $('hmHs').style.display = top > 0 ? 'none' : '';
+      /* las filas que quedan arriba no se asoman detrás del menú */
+      var hs2 = $('hmR').childNodes; for (var i = 0; i < hs2.length; i++) { hs2[i].style.visibility = Math.floor(i / 2) < v.r ? 'hidden' : ''; }
+      $('hmH').style.visibility = top > 0 ? 'hidden' : '';
+    }
+    $('hmB').onmouseover = function (e) { var i = hitIdx(e, $('hmB')); if (i >= 0) { v.r = -1; v.hb = i; MAIN.zone = 'view'; v.focus(true); navPaint(); } };
+    $('hmB').onclick = function (e) { var i = hitIdx(e, $('hmB')); if (i === 0) { heroPlay(); } else if (i === 1) { heroMore(); } };
+    /* filas de catálogo: una sola vez (las listas quedan en la memoria de la app y se usan después en Películas y Series) */
+    function addCat(kind, label) {
+      cats(kind, function (e, cl) {
+        if (e || !cl || !cl.length) { return; }
+        var c0 = cl[0];
+        items(kind, c0.id, function (e2, list) {
+          if (e2 || !list || !list.length) { return; }
+          extra.push({ t: label + ': ' + c0.name, l: list.slice(0, 30), kind: kind });
+          extra.sort(function (x, y) { return x.kind === y.kind ? 0 : x.kind === 'movie' ? -1 : 1; });
+          if (box.style.display !== 'none') { build(); v.focus(MAIN.zone === 'view'); }
+        });
+      });
+    }
+    addCat('movie', 'Películas'); addCat('series', 'Series');
+    v.refresh = function () { build(); };
+    v.canEnter = function () { return !!heroIt || v.rows.length > 0; };
+    v.focus = function (on) {
+      var b = $('hmB').childNodes;
+      for (var i = 0; i < b.length; i++) { cls(b[i], 'f', on && v.r === -1 && v.hb === i); }
+      for (var j = 0; j < v.rows.length; j++) { v.rows[j].focus(on && v.r === j); }
+      scroll();
     };
-    v.canEnter = function () { return gc.list.length + gf.list.length > 0; };
-    v.focus = function (on) { gc.focus(on && v.r === 0); gf.focus(on && v.r === 1); };
     v.key = function (k) {
-      var g = rows[v.r], out = g.key(k);
-      if (out === 'D' && v.r === 0 && gf.list.length) { v.r = 1; gf.f = Math.min(gf.list.length - 1, gc.f % 7); v.focus(true); }
-      else if (out === 'U' && v.r === 1 && gc.list.length) { v.r = 0; gc.f = Math.min(gc.list.length - 1, gf.f % 7); v.focus(true); }
-      return out === 'L' ? 'L' : '';
+      if (v.r === -1) {
+        if (k === KEY.L && v.hb > 0) { v.hb--; } else if (k === KEY.R && v.hb < 1) { v.hb++; }
+        else if (k === KEY.U) { return 'U'; }
+        else if (k === KEY.D && v.rows.length) { v.r = 0; }
+        else if (k === KEY.OK) { if (v.hb === 0) { heroPlay(); } else { heroMore(); } return ''; }
+        v.focus(true); return '';
+      }
+      /* arriba/abajo cambian de fila (no de página dentro de la fila) */
+      var g = v.rows[v.r], out = k === KEY.D ? 'D' : k === KEY.U ? 'U' : g.key(k);
+      if (out === 'D' && v.r < v.rows.length - 1) { var n = v.rows[v.r + 1], col = g.f - Math.max(0, g.top) * 8; n.f = Math.min(n.list.length - 1, Math.max(0, n.top) * 8 + col); v.r++; v.focus(true); }
+      else if (out === 'U') { if (v.r > 0) { var u = v.rows[v.r - 1], c2 = g.f - Math.max(0, g.top) * 8; u.f = Math.min(u.list.length - 1, Math.max(0, u.top) * 8 + c2); v.r--; v.focus(true); } else if (heroIt) { v.r = -1; v.focus(true); } else { return 'U'; } }
+      return '';
     };
     return v;
   };
@@ -260,7 +341,7 @@
   function catalogView(kind) {
     var box = viewBox('cat'), v = basicView(box), tmr = 0, want = '';
     box.innerHTML = '<div class="catL" id="cl' + kind + '"></div><div class="catR"><div class="vh" id="ch' + kind + '"></div><div class="gr" id="cg' + kind + '"></div><div class="empty" id="ce' + kind + '"></div></div>';
-    var gl = new Grid($('cl' + kind), 1, 12, rowCard), gg = new Grid($('cg' + kind), 5, 2, posterCard);
+    var gl = new Grid($('cl' + kind), 1, 12, rowCard), gg = new Grid($('cg' + kind), 7, 3, posterCard);
     v.zone = 'cats';
     function loadCat(c) {
       $('ch' + kind).innerHTML = esc(c.name); $('ce' + kind).innerHTML = 'Cargando…'; gg.set([]); want = c.id;
@@ -285,8 +366,8 @@
     v.refresh = function () { if (kind === 'movie' && gg.list.length) { for (var i = 0; i < gg.list.length; i++) { gg.list[i]._prog = progOf(gg.list[i]); } gg.top = -1; gg.paint(); } };
     v.focus = function (on) { gl.focus(on && v.zone === 'cats'); gg.focus(on && v.zone === 'grid'); cls($('cl' + kind), 'dim', on && v.zone === 'grid'); };
     v.key = function (k) {
-      if (v.zone === 'cats') { var o = gl.key(k); if (o === 'R' && gg.list.length) { v.zone = 'grid'; v.focus(true); return ''; } return o === 'L' ? 'L' : ''; }
-      var o2 = gg.key(k); if (o2 === 'L') { v.zone = 'cats'; v.focus(true); } return '';
+      if (v.zone === 'cats') { var o = gl.key(k); if (o === 'R' && gg.list.length) { v.zone = 'grid'; v.focus(true); return ''; } return o === 'U' ? 'U' : ''; }
+      var o2 = gg.key(k); if (o2 === 'L') { v.zone = 'cats'; v.focus(true); } return o2 === 'U' ? 'U' : '';
     };
     v.back = function () { if (v.zone === 'grid') { v.zone = 'cats'; v.focus(true); return true; } return false; };
     return v;
@@ -320,8 +401,8 @@
     v.canEnter = function () { return gl.list.length > 0; };
     v.focus = function (on) { gl.focus(on && v.zone === 'cats'); gc.focus(on && v.zone === 'ch'); cls($('lvC'), 'dim', on && v.zone === 'ch'); };
     v.key = function (k) {
-      if (v.zone === 'cats') { var o = gl.key(k); if (o === 'R' && gc.list.length) { v.zone = 'ch'; v.focus(true); return ''; } return o === 'L' ? 'L' : ''; }
-      var o2 = gc.key(k); if (o2 === 'L') { v.zone = 'cats'; v.focus(true); } return '';
+      if (v.zone === 'cats') { var o = gl.key(k); if (o === 'R' && gc.list.length) { v.zone = 'ch'; v.focus(true); return ''; } return o === 'U' ? 'U' : ''; }
+      var o2 = gc.key(k); if (o2 === 'L') { v.zone = 'cats'; v.focus(true); } return o2 === 'U' ? 'U' : '';
     };
     v.back = function () { if (v.zone === 'ch') { v.zone = 'cats'; v.focus(true); return true; } return false; };
     return v;
@@ -330,7 +411,7 @@
   VIEWS.search = function () {
     var box = viewBox('srch'), v = basicView(box), tmr = 0, gen = 0;
     box.innerHTML = '<input class="inp" id="srI" placeholder="Escribe el nombre y presiona OK" autocomplete="off"><div class="vh" id="srH"></div><div class="gr" id="srG"></div><div class="empty" id="srE"></div>';
-    var inp = $('srI'), gg = new Grid($('srG'), 7, 2, posterCard);
+    var inp = $('srI'), gg = new Grid($('srG'), 8, 2, posterCard);
     v.zone = 'inp';
     gg.onOk = function (it) { openItem(it, it.k === 'live' ? [it] : null); };
     gg.onHover = function () { v.zone = 'grid'; MAIN.zone = 'view'; navPaint(); };
@@ -371,9 +452,9 @@
       if (v.zone === 'inp') {
         if (k === KEY.OK) { try { inp.focus(); } catch (e) {} return ''; }
         if (k === KEY.D && gg.list.length) { v.zone = 'grid'; v.focus(true); return ''; }
-        return k === KEY.L ? 'L' : '';
+        return k === KEY.U ? 'U' : '';
       }
-      var o = gg.key(k); if (o === 'U') { v.zone = 'inp'; v.focus(true); } return o === 'L' ? 'L' : '';
+      var o = gg.key(k); if (o === 'U') { v.zone = 'inp'; v.focus(true); } return '';
     };
     v.back = function () { if (v.zone === 'grid') { v.zone = 'inp'; v.focus(true); return true; } return false; };
     return v;
@@ -382,7 +463,7 @@
   VIEWS.fav = function () {
     var box = viewBox('favs'), v = basicView(box);
     box.innerHTML = '<div class="vh">Mi lista</div><div class="gr" id="fvG"></div><div class="empty" id="fvE"></div>';
-    var gg = new Grid($('fvG'), 7, 2, posterCard);
+    var gg = new Grid($('fvG'), 8, 2, posterCard);
     gg.onOk = function (it) { openItem(it); };
     gg.onHover = function () { MAIN.zone = 'view'; navPaint(); };
     v.refresh = function () {
@@ -391,7 +472,7 @@
     };
     v.canEnter = function () { return gg.list.length > 0; };
     v.focus = function (on) { gg.focus(on); };
-    v.key = function (k) { return gg.key(k) === 'L' ? 'L' : ''; };
+    v.key = function (k) { return gg.key(k) === 'U' ? 'U' : ''; };
     return v;
   };
   /* ---------- Ajustes ---------- */
@@ -424,7 +505,7 @@
     }
     v.canEnter = function () { return true; };
     v.focus = function (on) { g.focus(on); };
-    v.key = function (k) { return g.key(k) === 'L' ? 'L' : ''; };
+    v.key = function (k) { return g.key(k) === 'U' ? 'U' : ''; };
     return v;
   };
   function switchAcct(a) {
@@ -444,7 +525,7 @@
   DET.enter = function (it) {
     if (it) { DET.it = it; DET.zone = 'btns'; DET.bf = 0; DET.info = null; DET.sf = 0; DET.sfSet = false; DET.eg = null; }
     it = DET.it;
-    DET.el.innerHTML = '<div id="dBg"></div><div id="dPo" style="' + bgUrl(small(it.img, 'w342')) + '"></div><div id="dIn"><div id="dT">' + esc(it.name) + '</div><div id="dM"></div><div id="dP">Cargando…</div>' +
+    DET.el.innerHTML = '<div id="dBg"></div><div id="dSh"></div><div id="dPo" style="' + bgUrl(small(it.img, 'w342')) + '"></div><div id="dIn"><div id="dT">' + esc(it.name) + '</div><div id="dM"></div><div id="dP">Cargando…</div>' +
       '<div id="dB"></div><div id="dS"></div><div id="dE"></div></div>';
     var go = function (inf) { if (DET.it !== it) { return; } DET.info = inf; detPaint(); };
     if (DET.info) { detPaint(); } else if (it.k === 'series') { seriesInfo(it, go); } else { vodInfo(it, go); }
@@ -457,8 +538,8 @@
   }
   function detPaint() {
     var it = DET.it, inf = DET.info || {}, m = [];
-    if (inf.year) { m.push(inf.year); } if (inf.genre) { m.push(esc(inf.genre)); } if (inf.dur) { m.push(esc(inf.dur)); } if (inf.rating) { m.push('★ ' + esc(inf.rating)); }
-    $('dM').innerHTML = m.join('   ·   ');
+    if (inf.year) { m.push(inf.year); } if (inf.genre) { m.push(esc(inf.genre)); } if (inf.dur) { m.push(esc(inf.dur)); } if (parseFloat(inf.rating) > 0) { m.unshift('<span class="rt">★ ' + esc(inf.rating) + '</span>'); }
+    $('dM').innerHTML = m.join('   ');
     $('dP').innerHTML = esc(inf.plot || '') + (inf.cast ? '<div class="dc">Reparto: ' + esc(String(inf.cast).slice(0, 160)) + '</div>' : '');
     if (inf.back) { $('dBg').style.backgroundImage = 'url("' + String(small(inf.back, 'w780')).replace(/"/g, '%22') + '")'; }
     if (inf.poster && !it.img) { $('dPo').style.backgroundImage = 'url("' + String(small(inf.poster, 'w342')).replace(/"/g, '%22') + '")'; }
@@ -475,7 +556,7 @@
     }
     B.push({ t: isFav(it) ? '✓ En Mi lista' : '＋ Mi lista', ok: function () { var on = favToggle(it); toast(on ? 'Agregado a Mi lista' : 'Quitado de Mi lista'); detPaint(); } });
     DET.B = B;
-    var h = ''; for (var i = 0; i < B.length; i++) { h += '<div class="btn" data-i="' + i + '">' + esc(B[i].t) + '</div>'; }
+    var h = ''; for (var i = 0; i < B.length; i++) { h += '<div class="btn' + (i === 0 ? ' pri' : '') + '" data-i="' + i + '">' + esc(B[i].t) + '</div>'; }
     $('dB').innerHTML = h; DET.bf = Math.min(DET.bf, B.length - 1);
     $('dB').onmouseover = function (e) { var i = hitIdx(e, $('dB')); if (i >= 0) { DET.zone = 'btns'; DET.bf = i; detFocus(); } };
     $('dB').onclick = function (e) { var i = hitIdx(e, $('dB')); if (i >= 0) { DET.B[i].ok(); } };

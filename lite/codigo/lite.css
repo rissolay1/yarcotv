@@ -8,49 +8,67 @@ b { font-weight: 700; }
 .empty { color: #9a9aa2; font-size: 28px; line-height: 1.5; padding: 30px 6px; }
 
 /* botones y campos */
-.btn { display: inline-block; padding: 16px 34px; margin: 0 18px 0 0; border-radius: 8px; background: #2a2a31; color: #ddd; font-size: 28px; border: 3px solid transparent; }
+.btn { display: inline-block; padding: 15px 34px; margin: 0 18px 0 0; border-radius: 6px; background: rgba(80,80,90,.7); font-weight: 700; color: #ddd; font-size: 28px; border: 3px solid transparent; }
 .btn.pri { background: #e50914; color: #fff; }
 .btn.f { background: #fff; color: #111; border-color: #fff; }
+.btn.pri.f { background: #ff1f2c; color: #fff; border-color: #fff; }
 .inp { display: block; box-sizing: border-box; width: 100%; height: 76px; margin: 0 0 20px; padding: 0 22px; font-size: 30px; color: #fff; background: #22222a; border: 3px solid #33333c; border-radius: 8px; outline: none; }
 .inp.f, .inp:focus { border-color: #fff; background: #2c2c35; }
 
-/* ingreso de lista */
-#lgQr { position: absolute; left: 150px; top: 170px; width: 520px; text-align: center; }
-#lgQrT { font-size: 38px; font-weight: 700; margin-bottom: 24px; }
-#lgQrC { width: 360px; height: 360px; border-radius: 10px; }
-.lgH { color: #bbb; font-size: 26px; margin-top: 14px; }
-#lgQrU { color: #fff; font-size: 28px; font-weight: 700; margin-top: 16px; word-wrap: break-word; }
-#lgQrS { color: #46d369; font-size: 26px; margin-top: 12px; }
-#lgBox { position: absolute; left: 820px; top: 150px; width: 900px; }
-#lgLogo { font-size: 64px; font-weight: 700; color: #e50914; margin-bottom: 10px; }
+/* ingreso de lista (como YarcoTV: datos a la izquierda, código QR en un panel a la derecha) */
+#lgBox { position: absolute; left: 120px; top: 200px; width: 860px; }
+#lgLogo { font-size: 76px; font-weight: 900; color: #e50914; margin-bottom: 18px; letter-spacing: 1px; }
 #lgLogo b, #navLogo b { color: #fff; font-weight: 300; }
 #lgSub { color: #aaa; font-size: 26px; line-height: 1.45; margin-bottom: 30px; }
 #lgMsg { min-height: 40px; color: #ffb84d; font-size: 26px; margin: 4px 0 18px; }
+#lgQr { position: absolute; left: 1150px; top: 150px; width: 600px; padding: 40px 0 44px; text-align: center; background: #18181d; border-radius: 16px; }
+#lgQrT { font-size: 38px; font-weight: 700; margin-bottom: 24px; }
+#lgQrC { width: 360px; height: 360px; border-radius: 10px; }
+.lgH { color: #bbb; font-size: 24px; margin-top: 12px; padding: 0 30px; }
+#lgQrU { color: #fff; font-size: 26px; font-weight: 700; margin-top: 16px; padding: 0 30px; word-wrap: break-word; }
+#lgQrS { color: #46d369; font-size: 24px; margin-top: 12px; }
 
-/* menú */
-#nav { position: absolute; left: 0; top: 0; width: 320px; height: 1080px; background: #0a0a0d; }
-#navLogo { font-size: 40px; font-weight: 700; color: #e50914; padding: 48px 0 40px 44px; }
-.nv { margin: 0 24px 8px; padding: 18px 22px; font-size: 30px; color: #aaa; border-radius: 8px; border: 3px solid transparent; }
-.nv.sel { color: #fff; }
-.nv.sel:before { content: ''; display: inline-block; width: 6px; height: 28px; background: #e50914; margin: 0 14px 0 -8px; vertical-align: -4px; }
+/* menú arriba (como YarcoTV) */
+#nav { position: absolute; left: 0; top: 0; width: 1920px; height: 110px; background: -webkit-linear-gradient(top, rgba(10,10,13,.95), rgba(10,10,13,0)); white-space: nowrap; }
+#navLogo { position: absolute; left: 60px; top: 30px; font-size: 44px; font-weight: 900; color: #e50914; letter-spacing: 1px; }
+#navLogo b { font-size: 24px; vertical-align: 4px; margin-left: 4px; }
+#navL { position: absolute; left: 400px; top: 28px; }
+.nv { display: inline-block; margin: 0 6px 0 0; padding: 10px 22px; font-size: 27px; color: #b3b3b3; border-radius: 30px; border: 3px solid transparent; }
+.nv.sel { color: #fff; font-weight: 700; }
 .nv.f { background: #fff; color: #111; }
-#navA { position: absolute; left: 44px; bottom: 36px; width: 250px; color: #666; font-size: 20px; line-height: 1.35; word-wrap: break-word; }
-#view { position: absolute; left: 320px; top: 0; width: 1600px; height: 1080px; }
-.vw { position: absolute; left: 0; top: 0; width: 1600px; height: 1080px; }
-.vh { font-size: 34px; font-weight: 700; padding: 40px 0 18px; height: 44px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.home, .favs, .srch, .sets { padding: 0 40px; width: 1540px; }
+#navA { position: absolute; right: 60px; top: 42px; width: 360px; text-align: right; color: #777; font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#view { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; }
+.vw { position: absolute; left: 0; top: 110px; width: 1920px; height: 970px; overflow: hidden; }
+.vh { font-size: 30px; font-weight: 700; padding: 30px 0 16px; height: 40px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; letter-spacing: 1px; }
+.favs, .srch, .sets { padding: 0 60px; width: 1800px; }
 
-/* tarjetas */
-.card { display: inline-block; vertical-align: top; width: 186px; margin: 0 14px 20px 0; position: relative; border: 4px solid transparent; border-radius: 10px; padding: 4px; }
-.card .pic { width: 186px; height: 270px; background: #24242b center center no-repeat; background-size: cover; border-radius: 6px; overflow: hidden; }
-.card.clive .pic { height: 186px; background-size: contain; background-color: #1b1b21; }
-.card .pnm { display: block; padding: 20px 12px; color: #999; font-size: 22px; line-height: 1.3; word-wrap: break-word; }
-.card .nm { font-size: 21px; color: #bbb; margin-top: 8px; height: 52px; line-height: 26px; overflow: hidden; }
-.card.f { border-color: #fff; background: #26262e; }
-.card.f .nm { color: #fff; }
-.pr { position: absolute; left: 8px; right: 8px; top: 268px; height: 6px; background: rgba(255,255,255,.25); }
+/* Inicio: destacada */
+.vw.home { top: 0; height: 1080px; }
+#hmHb { position: absolute; right: 0; top: 0; width: 1500px; height: 760px; background: #101014 center top no-repeat; background-size: cover; }
+#hmHb.poster { width: 620px; right: 160px; top: 110px; height: 540px; background-size: contain; background-position: center center; opacity: .55; }
+#hmHs { position: absolute; left: 0; top: 0; width: 1920px; height: 760px; background: -webkit-linear-gradient(left, #101014 25%, rgba(16,16,20,.6) 55%, rgba(16,16,20,0) 80%); }
+#hmHs:after { content: ''; position: absolute; left: 0; bottom: 0; width: 1920px; height: 260px; background: -webkit-linear-gradient(bottom, #101014, rgba(16,16,20,0)); }
+#hmW { position: absolute; left: 0; top: 0; width: 1920px; }
+#hmH { position: relative; height: 560px; padding: 160px 0 0 60px; box-sizing: border-box; width: 1100px; }
+#hmK { color: #e50914; font-size: 22px; font-weight: 700; letter-spacing: 6px; margin-bottom: 8px; }
+#hmT { font-size: 64px; font-weight: 900; line-height: 1.1; max-height: 142px; overflow: hidden; }
+#hmM { color: #ccc; font-size: 24px; margin: 14px 0 10px; height: 30px; }
+#hmP { color: #ddd; font-size: 24px; line-height: 1.45; height: 105px; overflow: hidden; }
+#hmB { margin-top: 22px; white-space: nowrap; }
+#hmR, #hmE { padding: 0 60px; }
+.rt { color: #46d369; font-weight: 700; }
+
+/* tarjetas: solo la carátula; el nombre aparece al enfocarla (como YarcoTV) */
+.card { display: inline-block; vertical-align: top; width: 170px; margin: 0 16px 34px 0; position: relative; border: 4px solid transparent; border-radius: 10px; padding: 4px; }
+.card .pic { width: 170px; height: 250px; background: #24242b center center no-repeat; background-size: cover; border-radius: 6px; overflow: hidden; }
+.card.clive .pic { height: 170px; background-size: contain; background-color: #1b1b21; }
+.card .pnm { display: block; padding: 20px 12px; color: #999; font-size: 21px; line-height: 1.3; word-wrap: break-word; white-space: normal; }
+.card .nm { position: absolute; left: -10px; right: -10px; top: 262px; font-size: 19px; font-weight: 700; color: #fff; text-align: center; line-height: 23px; max-height: 46px; overflow: hidden; white-space: normal; visibility: hidden; }
+.card.f { border-color: #fff; }
+.card.f .nm { visibility: visible; }
+.pr { position: absolute; left: 8px; right: 8px; top: 248px; height: 6px; background: rgba(255,255,255,.25); }
 .pr i { display: block; height: 6px; background: #e50914; }
-.gr1 { height: 380px; overflow: hidden; white-space: nowrap; }
+.gr1 { height: 316px; overflow: hidden; white-space: nowrap; }
 .gr { overflow: hidden; }
 
 /* listas */
@@ -62,26 +80,30 @@ b { font-weight: 700; }
 .row.ch .cl { display: inline-block; width: 72px; height: 40px; margin-right: 18px; vertical-align: middle; background: center center no-repeat; background-size: contain; }
 .row.ep .pr { left: 22px; right: 22px; top: auto; bottom: 4px; height: 4px; }
 .row.ep .pr i { height: 4px; }
-.cat .catL { position: absolute; left: 30px; top: 40px; width: 430px; height: 1010px; overflow: hidden; }
-.cat .catL.dim .row { color: #777; }
-.cat .catR { position: absolute; left: 490px; top: 0; width: 1090px; height: 1080px; overflow: hidden; }
+.cat .catL { position: absolute; left: 50px; top: 20px; width: 380px; height: 940px; overflow: hidden; }
+.cat .catL .row { padding: 12px 18px; margin: 0 0 4px; font-size: 21px; font-weight: 700; color: #bbb; text-transform: uppercase; border-radius: 4px; border-width: 0 0 0 6px; }
+.cat .catL .row.f { background: #fff; color: #111; border-color: #e50914; }
+.cat .catL.dim .row { color: #666; }
+.cat .catR { position: absolute; left: 460px; top: 0; width: 1440px; height: 970px; overflow: hidden; }
+.cat .catR .vh { padding: 22px 0 12px; height: 34px; font-size: 24px; color: #999; }
 .lst { overflow: hidden; }
 #stI { color: #888; font-size: 24px; line-height: 1.5; margin-top: 30px; }
 
-/* ficha */
-#dBg { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: center center no-repeat; background-size: cover; opacity: .22; }
-#dPo { position: absolute; left: 110px; top: 120px; width: 380px; height: 560px; background: #24242b center center no-repeat; background-size: cover; border-radius: 10px; }
-#dIn { position: absolute; left: 560px; top: 110px; width: 1250px; }
-#dT { font-size: 58px; font-weight: 700; line-height: 1.15; max-height: 140px; overflow: hidden; }
-#dM { color: #bbb; font-size: 26px; margin: 16px 0; }
-#dP { color: #ddd; font-size: 26px; line-height: 1.45; max-height: 190px; overflow: hidden; }
-.dc { color: #999; font-size: 22px; margin-top: 10px; }
+/* ficha (como YarcoTV: fondo con la imagen de la película y sombra a la izquierda) */
+#dBg { position: absolute; right: 0; top: 0; width: 1500px; height: 1080px; background: center top no-repeat; background-size: cover; }
+#dSh { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: -webkit-linear-gradient(left, #101014 30%, rgba(16,16,20,.75) 60%, rgba(16,16,20,.35) 100%); }
+#dPo { position: absolute; left: 70px; top: 100px; width: 330px; height: 490px; background: #24242b center center no-repeat; background-size: cover; border-radius: 8px; }
+#dIn { position: absolute; left: 460px; top: 100px; width: 1320px; }
+#dT { font-size: 56px; font-weight: 900; line-height: 1.15; max-height: 132px; overflow: hidden; }
+#dM { color: #bbb; font-size: 25px; margin: 16px 0; }
+#dP { color: #ddd; font-size: 25px; line-height: 1.45; max-height: 190px; overflow: hidden; }
+.dc { color: #999; font-size: 21px; margin-top: 10px; }
 #dB { margin: 30px 0 26px; white-space: nowrap; }
 #dS { white-space: nowrap; overflow: hidden; margin-bottom: 14px; }
 .tab { display: inline-block; padding: 10px 24px; margin-right: 12px; border-radius: 30px; color: #aaa; font-size: 24px; border: 3px solid #3a3a44; }
 .tab.sel { color: #fff; border-color: #e50914; }
 .tab.f { background: #fff; color: #111; border-color: #fff; }
-#dE { width: 1150px; }
+#dE { width: 1250px; }
 
 /* reproductor */
 #pl { background: #000; }

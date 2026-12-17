@@ -188,23 +188,23 @@ function mkvInfo(u, ua, cb, headSrc) {
         while (j < end) {
           var t = el(b, j); if (!t || t.size < 0) { break; }
           if (t.id === ID_ENTRY) {
-            var k = t.data, ke = t.data + t.size, typ = null, flags = [], cod = null, num = 0, codec = '', lng = '', lng2 = '', nm = '', fdef = 1, ffor = 0;
+            var k = t.data, ke = t.data + t.size, typ = null, flags = [], cod = null, num = 0, codec = '', lng = '', lng2 = '', nm = '', fdef = 1, ffor = 0, defC = null, forC = null, codC = null;
             while (k < ke) {
               var c = el(b, k); if (!c || c.size < 0) { break; }
               if (c.id === ID_NUM) { num = uintAt(b, c.data, c.size); }
               if (c.id === 0x22B59C) { lng = b.toString('binary', c.data, c.data + c.size).replace(/\0/g, ''); }
               if (c.id === 0x22B59D) { lng2 = b.toString('binary', c.data, c.data + c.size).replace(/\0/g, ''); }
               if (c.id === 0x536E) { nm = b.toString('utf8', c.data, c.data + c.size).replace(/\0/g, ''); }
-              if (c.id === ID_DEF && c.size === 1) { fdef = b[c.data]; }
-              if (c.id === ID_FORCED && c.size === 1) { ffor = b[c.data]; }
-              if (c.id === ID_CODEC) { codec = b.toString('binary', c.data, c.data + c.size); }
+              if (c.id === ID_DEF && c.size === 1) { fdef = b[c.data]; defC = c.data; }
+              if (c.id === ID_FORCED && c.size === 1) { ffor = b[c.data]; forC = c.data; }
+              if (c.id === ID_CODEC) { codec = b.toString('binary', c.data, c.data + c.size); if (c.size > 2 && b[c.data] === 0x41 && b[c.data + 1] === 0x5F) { codC = c.data; } }
               if (c.id === ID_TYPE && c.size === 1) { typ = c; }
               if (c.id === ID_CODEC && c.size > 2 && b[c.data] === 0x53 && b[c.data + 1] === 0x5F) { cod = c; }   /* «S_…» */
               if ((c.id === ID_DEF || c.id === ID_FORCED) && c.size === 1 && b[c.data] !== 0) { flags.push(c); }
               k = c.data + c.size;
             }
             if (typ && (b[typ.data] === 2 || b[typ.data] === 17)) {   /* Lite: idiomas de audio y subtítulos para el menú */
-              I.tlist.push({ n: num, at: typ.data, t: b[typ.data] === 2 ? 'a' : 's', lang: lng2 || lng || 'und', name: nm, codec: codec, def: fdef, forced: ffor });
+              I.tlist.push({ n: num, at: typ.data, t: b[typ.data] === 2 ? 'a' : 's', lang: lng2 || lng || 'und', name: nm, codec: codec, def: fdef, forced: ffor, defAt: defC, forAt: forC, codAt: codC });
             }
             if (typ && b[typ.data] === 17) {
               I.subs++;
@@ -260,7 +260,17 @@ function audP(I, a) {
   a = parseInt(a, 10);
   for (i = 0; i < L.length; i++) { if (L[i].t === 'a' && L[i].n === a) { ok = true; } }
   if (!ok) { return o; }
-  for (i = 0; i < L.length; i++) { if (L[i].t === 'a' && L[i].n !== a && L[i].at) { o.push({ at: L[i].at, bytes: [33] }); } }
+  /* El chip de webOS 2 toca el audio marcado «predeterminado» y no hace caso a un simple cambio de tipo.
+     Igual que con los subtítulos (que sí funcionó): los otros audios pasan a metadatos, su códec a uno desconocido
+     («A_…» → «X_…») y sus marcas predeterminado/forzado a 0; el elegido queda como predeterminado. Mismo largo, nada se mueve. */
+  for (i = 0; i < L.length; i++) {
+    var T = L[i]; if (T.t !== 'a') { continue; }
+    if (T.n === a) { if (T.defAt != null) { o.push({ at: T.defAt, bytes: [1] }); } continue; }
+    if (T.at) { o.push({ at: T.at, bytes: [33] }); }
+    if (T.codAt != null) { o.push({ at: T.codAt, bytes: [0x58] }); }
+    if (T.defAt != null) { o.push({ at: T.defAt, bytes: [0] }); }
+    if (T.forAt != null) { o.push({ at: T.forAt, bytes: [0] }); }
+  }
   return o;
 }
 function patchChunk(d, pos, P) {
