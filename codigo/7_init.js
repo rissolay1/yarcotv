@@ -225,6 +225,7 @@
     LOGIN.el = $('login'); DETS.el = $('det'); PLS.el = $('pl');
     mainBuild();
     document.addEventListener('keydown', onKey, false);
+    document.addEventListener('keyup', function (e) { try { if (!POP && SCR && SCR.keyUp) { SCR.keyUp(e.keyCode); } } catch (err) {} }, false);
     document.addEventListener('mouseover', onOver, false);
     document.addEventListener('mousemove', onMove, false);
     document.addEventListener('click', onClick, false);

@@ -4,7 +4,7 @@
    el video carga; los idiomas se piden cuando el video ya avanza. */
 (function () {
   'use strict';
-  var VERSION = '4.2.10';
+  var VERSION = '4.2.11';
   /* versión de fábrica: a la que se puede volver desde Ajustes si una actualización futura falla */
   /* versión de fábrica = la estable elegida por el usuario (4.2.8). Vive en la rama estable-4.2.8, que no se toca nunca */
   var FAB_VER = '4.2.8';

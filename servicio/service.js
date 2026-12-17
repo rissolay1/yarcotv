@@ -24,8 +24,9 @@ var urlm = require('url');
 var Service;
 try { Service = require('webos-service'); } catch (e) { Service = null; }
 
-var VER = 12;
+var VER = 13;
 var SS_CAP = 4200000000;
+var READ_AHEAD = 16777216;   /* 16 MB por conexión */
 var SSF = {};   /* por video: bytes ya enviados a la TV y cuándo (la app ve si siguen llegando datos) */
 var BIG = 4294967296;          /* 4 GB: más allá, el chip de webOS 2.0 no salta dentro del archivo */
 var PPORT = 9198;
@@ -70,6 +71,8 @@ function upBytes(url, a, b, ua, cb) {
   upGet(url, 'GET', 'bytes=' + a + '-' + b, ua, function (err, r) {
     if (err) { cb(err); return; }
     if (r.statusCode !== 206 && r.statusCode !== 200) { r.resume(); cb(new Error('HTTP ' + r.statusCode)); return; }
+    /* pedido desde la mitad pero el proveedor mandó el archivo desde el inicio: no sirve */
+    if (a > 0 && r.statusCode === 200) { try { r.destroy(); } catch (e0) {} cb(new Error('el proveedor ignoró el rango')); return; }
     var bufs = [], len = 0, max = b - a + 1;
     r.on('data', function (d) { if (len < max) { bufs.push(d); len += d.length; } if (len >= max) { try { r.destroy(); } catch (e) {} fin(); } });
     r.on('end', fin); r.on('error', fin);
@@ -206,11 +209,16 @@ function mkvInfo(u, ua, cb) {
       for (n = 0; n < ents.length; n++) { if (ents[n].id === ID_CUES) { hasCues = true; } if (ents[n].id === ID_SEEKHEAD && ents[n].idLen === 4) { chain = ents[n]; } }
       for (n = 0; n < ents.length; n++) { if (ents[n].id === ID_CUES) { I.cuesAbs = segData + ents[n].pos; } }
       if (hasCues || !chain) { I.cues = hasCues ? 'ya enlazado' : 'sin segundo SeekHead'; done(); return; }
-      var abs = segData + chain.pos;
-      upBytes(u, abs, abs + 4095, ua, function (err2, b2) {
-        if (err2 || !b2) { done('no se pudo leer el segundo SeekHead'); return; }
+      var abs = segData + chain.pos, tries = 0;
+      /* falla pasajera (proveedor lento o respuesta equivocada): se reintenta y, si sigue, no se guarda el resultado */
+      function fail2(why) {
+        if (++tries < 3) { setTimeout(readChain, 1500 * tries); return; }
+        done(why); if (INFO[u] === I) { delete INFO[u]; }
+      }
+      function readChain() { upBytes(u, abs, abs + 4095, ua, function (err2, b2) {
+        if (err2 || !b2) { fail2('no se pudo leer el segundo SeekHead' + (err2 ? ': ' + err2.message : '')); return; }
         var e2 = el(b2, 0);
-        if (!e2 || e2.id !== ID_SEEKHEAD) { done('el segundo SeekHead no está donde dice'); return; }
+        if (!e2 || e2.id !== ID_SEEKHEAD) { fail2('el segundo SeekHead no está donde dice'); return; }
         var ents2 = seekEntries(b2, e2), cpos = null;
         for (var q = 0; q < ents2.length; q++) { if (ents2[q].id === ID_CUES) { cpos = ents2[q].pos; } }
         if (cpos == null) { I.cues = 'el archivo no tiene índice'; done(); return; }
@@ -221,7 +229,8 @@ function mkvInfo(u, ua, cb) {
         I.patches.push({ at: chain.posAt, bytes: pb });
         I.cues = 'enlazado (estaba al final del archivo)';
         done();
-      });
+      }); }
+      readChain();
     } catch (e3) { done('error al leer la cabecera: ' + e3.message); }
   });
 }
@@ -416,19 +425,38 @@ function actDel(u, o) { var L = ACT[u], i; if (!L) { return; } for (i = 0; i < L
 
 /* pasa la respuesta del proveedor a la TV (con control de flujo) */
 function pipeUp(req, res, u, r, id, onChunk, onEnd) {
-  var me = { id: id, pausedAt: 0, kill: null }, closed = false;
-  me.kill = function () { if (closed) { return; } closed = true; try { r.destroy(); } catch (e) {} try { res.end(); } catch (e2) {} actDel(u, me); };
+  /* reserva: la conexión con el proveedor no se frena cada vez que la TV deja de leer un momento (al reanudar, el
+     proveedor vuelve a arrancar lento). Se guarda hasta READ_AHEAD bytes por delante y recién ahí se pausa */
+  var me = { id: id, pausedAt: 0, kill: null }, closed = false, Q = [], qb = 0, blocked = false, upEnded = false, upPaused = false;
+  function stopUp() { if (!upPaused) { upPaused = true; me.pausedAt = Date.now(); r.pause(); } }
+  function goUp() { if (upPaused) { upPaused = false; me.pausedAt = 0; r.resume(); } }
+  function finish() { if (closed) { return; } closed = true; actDel(u, me); try { res.end(); } catch (e) {} }
+  function flush() {
+    while (Q.length && !blocked && !closed) {
+      var o = Q.shift(); qb -= o.length;
+      if (res.write(o) === false) { blocked = true; }
+    }
+    if (qb < READ_AHEAD / 2) { goUp(); }
+    if (upEnded && !Q.length) { finish(); }
+  }
+  me.kill = function () { if (closed) { return; } closed = true; Q = []; qb = 0; try { r.destroy(); } catch (e) {} try { res.end(); } catch (e2) {} actDel(u, me); };
   actAdd(u, me);
-  req.on('close', function () { if (!closed) { closed = true; try { r.destroy(); } catch (e) {} actDel(u, me); } });
+  req.on('close', function () { if (!closed) { closed = true; Q = []; qb = 0; try { r.destroy(); } catch (e) {} actDel(u, me); } });
   r.on('data', function (d) {
     if (closed) { return; }
     var o = onChunk ? onChunk(d) : null; if (!o) { o = d; }
-    /* control de flujo: si la TV no alcanza a leer, se espera (nada se acumula en la memoria de la TV) */
-    if (o.length && res.write(o) === false) { me.pausedAt = Date.now(); r.pause(); }
+    if (!o.length) { return; }
+    if (!blocked && !Q.length) { if (res.write(o) === false) { blocked = true; } }
+    else { Q.push(o); qb += o.length; }
+    if (qb >= READ_AHEAD) { stopUp(); }
   });
-  res.on('drain', function () { if (!closed) { me.pausedAt = 0; r.resume(); } });
-  r.on('end', function () { if (!closed) { closed = true; actDel(u, me); var t = onEnd ? onEnd() : null; try { if (t && t.length) { res.write(t); } res.end(); } catch (e) {} } });
-  r.on('error', function () { if (!closed) { closed = true; actDel(u, me); try { res.end(); } catch (e) {} } });
+  res.on('drain', function () { if (closed) { return; } blocked = false; flush(); });
+  r.on('end', function () {
+    if (closed) { return; }
+    var t = onEnd ? onEnd() : null; if (t && t.length) { Q.push(t); qb += t.length; }
+    upEnded = true; if (!blocked) { flush(); }
+  });
+  r.on('error', function () { if (!closed) { upEnded = true; if (!blocked) { flush(); } else { Q = []; finish(); } } });
 }
 
 /* ---------- /mkv?u=…: el video del proveedor, byte por byte, con la cabecera corregida ---------- */
@@ -560,4 +588,4 @@ if (Service) {
   svc.register('log', onLog);
 }
 if (!Service && process.env.RT_PROXY_TEST) { startLocal(function (e) { console.log('servicio de prueba', e || 'ok'); }); }
-module.exports = { _test: { mkvInfo: mkvInfo, patchChunk: patchChunk, safeUrl: safeUrl, SubCol: SubCol, INFO: INFO, el: el } };
+module.exports = { _test: { mkvInfo: mkvInfo, patchChunk: patchChunk, safeUrl: safeUrl, SubCol: SubCol, TsFix: TsFix, INFO: INFO, el: el } };

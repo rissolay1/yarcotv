@@ -7,7 +7,7 @@
    el video carga; los idiomas se piden cuando el video ya avanza. */
 (function () {
   'use strict';
-  var VERSION = '4.2.10';
+  var VERSION = '4.2.11';
   /* versión de fábrica: a la que se puede volver desde Ajustes si una actualización futura falla */
   /* versión de fábrica = la estable elegida por el usuario (4.2.8). Vive en la rama estable-4.2.8, que no se toca nunca */
   var FAB_VER = '4.2.8';
@@ -2394,6 +2394,7 @@
   }
   /* saltos: se acumulan los toques y se aplica uno solo al soltar */
   function seekStep(dir) {
+    if (esWebOS2) { w2SeekStep(dir); return; }
     if (!V || !PL.started) { return; }
     var t = now();
     PL.accN = t - PL.lastKeyAt < 600 ? PL.accN + 1 : 0; PL.lastKeyAt = t;
@@ -2406,6 +2407,50 @@
     hudShow(true); barPaint();
     clearTimeout(PL.seekT); PL.seekT = setTimeout(function () { var goal = PL.accBase + PL.acc; PL.acc = 0; seekTo(goal); hudLater(); }, esWebOS2 ? 500 : 400);
   }
+  /* webOS 2: saltos con la tecla mantenida. Con una 4K la TV entrega las repeticiones de la tecla con pausas largas:
+     el salto se aplica al SOLTAR (keyup), el avance crece con el tiempo que se mantiene (no con la cantidad de repeticiones)
+     y, si ya hay un salto en camino, se sigue desde ese punto (no desde el viejo) */
+  function w2SeekStep(dir) {
+    if (!V || !PL || PL.live) { return; }
+    var t = now(), loading = !PL.started && PL.ssOn && PL.fixOn && PL.seekTo > 0;
+    if (!PL.started && !loading) { return; }
+    if (t - PL.lastKeyAt > 700) { PL.keyDown = false; }   /* se perdió el keyup */
+    var held = !!PL.keyDown && PL.accDir === dir;
+    PL.lastKeyAt = t; PL.keyDown = true;
+    if (!PL.acc) {
+      PL.accBase = loading ? PL.seekTo : (PL.pendGoal != null && t - PL.pendAt < 15000 && (PL.seeking || PL.isSeeking) ? PL.pendGoal : vT());
+      PL.holdAt = t; PL.stepAt = 0; PL.accN = 0;
+    }
+    if (!held) { PL.holdAt = t; }
+    PL.accDir = dir;
+    if (!held || t - PL.stepAt >= 200) {   /* mantenida: un paso cada 0,2 s como máximo */
+      var hd = t - PL.holdAt, step;
+      if (held) { step = hd < 2000 ? 10 : hd < 5000 ? 30 : 60; }
+      else { PL.accN = t - (PL.tapAt || 0) < 600 ? PL.accN + 1 : 0; step = PL.accN > 12 ? 60 : PL.accN > 5 ? 30 : 10; PL.tapAt = t; }
+      PL.stepAt = t; PL.acc += dir * step;
+      var d = vD();
+      if (d && PL.accBase + PL.acc > d - 5) { PL.acc = d - 5 - PL.accBase; }
+      if (PL.accBase + PL.acc < 0) { PL.acc = -PL.accBase; }
+    }
+    hudShow(true); barPaint();
+    clearTimeout(PL.seekT); PL.seekT = setTimeout(w2SeekCommit, 1500);   /* por si la TV no avisa que se soltó */
+  }
+  function w2SeekUp() {
+    if (!PL || !PL.acc) { if (PL) { PL.keyDown = false; } return; }
+    PL.keyDown = false;
+    clearTimeout(PL.seekT); PL.seekT = setTimeout(w2SeekCommit, 350);   /* deja sumar otro toque rápido */
+  }
+  function w2SeekCommit() {
+    if (!PL || !PL.acc) { return; }
+    var goal = PL.accBase + PL.acc; PL.acc = 0; PL.keyDown = false;
+    PL.pendGoal = goal; PL.pendAt = now();
+    if (!PL.started) { if (PL.ssOn && PL.fixOn) { ssJump(goal); } else { barPaint(); } return; }
+    seekTo(goal); hudLater();
+  }
+  PLS.keyUp = function (k) {
+    if (!esWebOS2 || !PL || MSG) { return; }
+    if (k === KEY.L || k === KEY.R || k === KEY.FF || k === KEY.RW) { w2SeekUp(); }
+  };
   /* webOS 2: tramo en el que la TV dice que se puede saltar (video.seekable); null si no hay ninguno usable */
   function w2Seekable() {
     var sk = V && V.seekable, a = 0, b = 0;
@@ -3069,6 +3114,7 @@
     LOGIN.el = $('login'); DETS.el = $('det'); PLS.el = $('pl');
     mainBuild();
     document.addEventListener('keydown', onKey, false);
+    document.addEventListener('keyup', function (e) { try { if (!POP && SCR && SCR.keyUp) { SCR.keyUp(e.keyCode); } } catch (err) {} }, false);
     document.addEventListener('mouseover', onOver, false);
     document.addEventListener('mousemove', onMove, false);
     document.addEventListener('click', onClick, false);

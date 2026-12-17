@@ -1,6 +1,6 @@
 # YarcoTV — documento de traspaso para Claude Code
 
-Última actualización: 16 de diciembre de 2026 · versión publicada: **4.2.10** · versión de fábrica: **4.2.8** (estable)
+Última actualización: 16 de diciembre de 2026 · versión publicada: **4.2.11** · versión de fábrica: **4.2.8** (estable)
 
 ---
 
@@ -251,3 +251,4 @@ La TV ofrece la versión nueva en «Buscar actualizaciones». La rama `fabrica-4
 - 4.2.8: servicio v11. Salto por el servicio (/mkv?u=&t=, /sspos) en webOS 2 para .mkv > 4 GB o tras un salto que volvió a 0:00 (store v4_ss_*; ssFallback vigila 12 s tras cada salto). vT()/vD() = minuto/duración de la película (PL.toff si la TV cuenta desde 0). Subtítulos elegidos: svcEmb pide /subs al servicio (lee los bloques del stream). Conexiones abandonadas >60 s se cierran. webOS 3: subGuard y el filtro de subShow solo esWebOS2 (igual que 4.2.1). Espera por el servicio: 60 s antes de w2Next.
 - 4.2.9 (pedido del usuario): FAB_VER = '4.2.8', FAB_URL = rama estable-4.2.8 (no se toca nunca; etiqueta v4.2.8-estable). fabRestore corrige al bajar el app.js de la 4.2.8 su FAB_VER/FAB_URL para que se reconozca como fábrica («En uso»). La rama fabrica-4.1.2 sigue intacta.
 - 4.2.10: servicio v12 (TsFix: Cluster Timestamp − inicio del bloque; Duration = lo que queda; SS_CAP 4,2 GB; /ssstat = bytes enviados por video). App: vT() = seekTo mientras carga el salto; toff = ssAt con sp.rebase; w2Next en salto por el servicio reintenta 2 veces y luego aviso «No se pudo adelantar» (nunca directo desde 0:00); sspos fallido también reintenta; flowPoll: espera mientras lleguen datos (abrir: hasta 4 min; reproducción: reabre tras 30 s sin datos); plEnded con ssCap sigue con ssJump; fiLater. PL.reLog guarda motivos de reapertura. Medido el 2026-12-16: proveedor de la lista 1 entre 0,15 y 1,5 MB/s con cortes; Clayface pide ~1,07 MB/s.
+- 4.2.11: webOS 2: seekStep → w2SeekStep (aplica al soltar con PLS.keyUp / keyup en 7_init; respaldo 1,5 s; paso por tiempo mantenido; base = salto pendiente). webOS 3 usa el seekStep de siempre. Servicio v13: pipeUp con reserva READ_AHEAD 16 MB; upBytes rechaza 200 cuando se pidió desde la mitad; el segundo SeekHead se reintenta 3 veces y la falla no se guarda (delete INFO[u]).
