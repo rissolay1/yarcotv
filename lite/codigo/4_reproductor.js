@@ -547,7 +547,7 @@
     if (PL.live && (k === KEY.CHU || k === KEY.CHD)) { liveZap(k === KEY.CHU ? -1 : 1); return; }
     if (!PL.hud) {
       if (PL.live && (k === KEY.U || k === KEY.D)) { liveZap(k === KEY.U ? -1 : 1); return; }
-      if (!PL.live && (k === KEY.L || k === KEY.R)) { PL.zone = 'bar'; seekStep(k === KEY.R ? 1 : -1); return; }
+      /* con la línea de tiempo oculta, derecha/izquierda solo la muestran (para ver el minuto); recién la segunda pulsación adelanta o retrocede */
       if (!PL.live) { PL.zone = 'bar'; }
       hudShow(); return;
     }
