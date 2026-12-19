@@ -24,7 +24,7 @@ var urlm = require('url');
 var Service;
 try { Service = require('webos-service'); } catch (e) { Service = null; }
 
-var VER = 14;
+var VER = 15;
 var SS_CAP = 4200000000;
 var READ_AHEAD = 16777216;   /* 16 MB por conexión */
 var SSF = {};   /* por video: bytes ya enviados a la TV y cuándo (la app ve si siguen llegando datos) */
@@ -157,7 +157,12 @@ function mkvInfo(u, ua, cb, headSrc) {
       return;
     }
     try {
-      var e = el(b, 0); if (!e || e.id !== 0x1A45DFA3) { done('no es MKV'); return; }
+      var e = el(b, 0);
+      if (!e || e.id !== 0x1A45DFA3) {
+        /* «.mkv» que por dentro es otro formato: se le dice a la TV el tipo real (si no, el reproductor de LG no lo abre) */
+        I.mime = b.toString('ascii', 4, 8) === 'ftyp' ? 'video/mp4' : b[0] === 0x47 ? 'video/mp2t' : '';
+        done('no es MKV' + (I.mime ? ': ' + I.mime : '')); return;
+      }
       var seg = el(b, e.data + e.size); if (!seg || seg.id !== ID_SEG) { done('sin Segment'); return; }
       var segData = seg.data, i = segData, heads = [], tracks = null, sz0 = vint(b, seg.at + 4, false);
       I.segData = segData; I.segSize = { at: seg.at + 4, len: sz0 ? sz0.l : 0 };
@@ -506,7 +511,7 @@ function mkvHandle(req, res, q) {
     {
       if (err || !I) { logAdd('#' + id + ' proveedor: ' + (err ? err.message : 'sin cabecera')); try { res.writeHead(502, { 'Access-Control-Allow-Origin': '*' }); res.end(); } catch (e0) {} return; }
       var h = { 'Accept-Ranges': 'bytes', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-cache',
-        'Content-Type': r.headers['content-type'] && !/octet|text|html/i.test(r.headers['content-type']) ? r.headers['content-type'] : 'video/x-matroska' };
+        'Content-Type': I.mime || (r.headers['content-type'] && !/octet|text|html/i.test(r.headers['content-type']) ? r.headers['content-type'] : 'video/x-matroska') };
       if (r.headers['content-length']) { h['Content-Length'] = r.headers['content-length']; }
       if (r.headers['content-range']) { h['Content-Range'] = r.headers['content-range']; }
       var pos = 0, cr = /bytes (\d+)-/.exec(r.headers['content-range'] || '');
@@ -568,7 +573,7 @@ function handle(req, res) {
       var u = String(q.query.u || '');
       mkvInfo(u, req.headers['user-agent'], function (I) {
         json(res, { ok: true, ver: VER, subs: I.subs, cues: I.cues, cambios: I.patches.length, nota: I.why, size: I.size, dur: I.dur,
-          big: I.size > BIG, ss: !!(I.head && I.size && I.cuesAbs != null), stracks: Object.keys(I.stracks) });
+          big: I.size > BIG, mime: I.mime || '', ss: !!(I.head && I.size && I.cuesAbs != null), stracks: Object.keys(I.stracks) });
       });
       return;
     }

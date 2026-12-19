@@ -1,5 +1,5 @@
 {
   "version": "1.0.0",
-  "latest": "4.2.15",
-  "notas": "Buscar usa el teclado de la TV LG. Salir cierra la app. Al adelantar solo el circulo de carga con porcentaje. Inicio sin choque con Continuar viendo. El reproductor igual que 4.2.12."
+  "latest": "4.2.16",
+  "notas": "Peliculas .mkv que por dentro son MP4 (algunas listas) ahora abren en la TV. Servicio v15."
 }
