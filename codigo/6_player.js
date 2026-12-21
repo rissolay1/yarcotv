@@ -26,6 +26,7 @@
     if (mode) {
       var src0 = document.createElement('source');
       src0.setAttribute('src', url);
+      if (mode === 'mp4') { src0.setAttribute('type', MIMES.mp4); }
       if (mode === 'opt') { src0.setAttribute('type', ((PL && PL.realMime) || type || (/\/live\//i.test(url) ? MIMES.ts : MIMES.mp4)) + MOPT); }
       src0.addEventListener('error', function () { if (V === v) { onVid('error'); } }, false);
       v.appendChild(src0);
@@ -237,7 +238,7 @@
       PL.w2final = PL.w2url;
       /* «.mkv» que por dentro es MP4 (algunas listas): se abre como MP4, sin el servicio */
       PL.realMime = !PL.live && fmtGet(PL.w2url) === 'mp4' ? MIMES.mp4 : '';
-      if (PL.realMime && !alt.typed) { alt.typed = true; PL.w2tried[alt.u + '|1'] = true; }
+      if (PL.realMime && !alt.typed && !PL.w2tried[alt.u + '|2']) { alt.mp4 = true; PL.w2tried[alt.u + '|2'] = true; }   /* 1.º como MP4 normal; luego con el reproductor de LG */
       PL.fixOn = !PL.realMime && !alt.typed && !alt.noFix && FIX.ok && fixWanted(PL.w2url);
       PL.toff = 0; PL.ssAt = 0; PL.ssRebase = false; PL.ssCap = false; PL.ssSent = -1; PL.ssFlowAt = 0; PL.ssStat = false; PL.ssPollAt = 0; PL.lastBE = 0;
       if (PL.fixOn && PL.ssOn && PL.seekTo > 1) {
@@ -251,7 +252,7 @@
         });
         return;
       }
-      vidSource(v, PL.fixOn ? fixUrl(PL.w2url) : PL.w2url, alt.typed ? 'opt' : 'none'); vPlay();
+      vidSource(v, PL.fixOn ? fixUrl(PL.w2url) : PL.w2url, alt.mp4 ? 'mp4' : alt.typed ? 'opt' : 'none'); vPlay();
     }, 120);
     clearInterval(PL.wd);
     PL.wd = setInterval(function () { watch(seq); }, 1000);
@@ -281,25 +282,44 @@
     var k = Object.keys(FMTS); if (k.length > 300) { delete FMTS[k[0]]; }
     store.set('v4_fmt', FMTS);
   }
+  /* 1) si el servicio de la TV está activo, él lee el archivo (sin límites de seguridad del navegador);
+     2) si no, se pide el inicio SIN cabecera Range (una petición simple que la TV no bloquea) y se corta a los 16 bytes */
   function fmtSniff(url, cb) {
-    var x = new XMLHttpRequest(), done = false;
-    function end(f) { if (done) { return; } done = true; clearTimeout(tm); try { x.abort(); } catch (e) {} cb(f); }
-    var tm = setTimeout(function () { end(''); }, 8000);
-    try {
-      x.open('GET', url, true);
-      x.setRequestHeader('Range', 'bytes=0-15');
-      try { x.overrideMimeType('text/plain; charset=x-user-defined'); } catch (e0) {}
-      x.onreadystatechange = function () {
-        if (x.readyState !== 4) { return; }
-        var t = String(x.responseText || ''), b = [], i;
-        for (i = 0; i < t.length && i < 16; i++) { b.push(t.charCodeAt(i) & 0xFF); }
-        if (b.length < 8 || x.status >= 400) { end(''); return; }
-        if (b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70) { end('mp4'); return; }   /* «ftyp» */
-        if (b[0] === 0x1A && b[1] === 0x45 && b[2] === 0xDF && b[3] === 0xA3) { end('mkv'); return; }
-        end(b[0] === 0x47 ? 'ts' : '');
-      };
-      x.send(null);
-    } catch (e) { end(''); }
+    var done = false, x = null, tm = setTimeout(function () { end(''); }, 9000);
+    function end(f) { if (done) { return; } done = true; clearTimeout(tm); if (x) { try { x.abort(); } catch (e) {} } cb(f); }
+    function bytes(t) {
+      var b = [], i; t = String(t || '');
+      for (i = 0; i < t.length && i < 16; i++) { b.push(t.charCodeAt(i) & 0xFF); }
+      if (b.length < 8) { return null; }
+      if (b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70) { return 'mp4'; }   /* «ftyp» */
+      if (b[0] === 0x1A && b[1] === 0x45 && b[2] === 0xDF && b[3] === 0xA3) { return 'mkv'; }
+      return b[0] === 0x47 ? 'ts' : '';
+    }
+    function direct() {
+      if (done) { return; }
+      try {
+        x = new XMLHttpRequest();
+        x.open('GET', url, true);
+        try { x.overrideMimeType('text/plain; charset=x-user-defined'); } catch (e0) {}
+        x.onreadystatechange = function () {
+          if (done || x.readyState < 3) { return; }
+          if (x.status >= 400) { end(''); return; }
+          var f = null; try { f = bytes(x.responseText); } catch (e1) {}
+          if (f != null) { end(f); } else if (x.readyState === 4) { end(''); }
+        };
+        x.send(null);
+      } catch (e) { end(''); }
+    }
+    if (FIX.ok && FIX.port) {
+      fixGet('/mkvinfo?u=' + encodeURIComponent(url), 6000, function (fi) {
+        if (done) { return; }
+        if (fi && fi.ok && fi.mime === 'video/mp4') { end('mp4'); return; }
+        if (fi && fi.ok && !/no es MKV/.test(fi.nota || '') && fi.size) { end('mkv'); return; }
+        direct();
+      });
+      return;
+    }
+    direct();
   }
   /* la siguiente dirección a probar si el <video> falla */
   function w2Alt(skipSame) {
@@ -338,7 +358,7 @@
       fmtSniff(o, function (f) {
         if (!PL || PL.seq !== sq) { return; }
         if (f) { fmtSet(o, f); }
-        if (f === 'mp4') { PL.w2log.push('el archivo .mkv es MP4 por dentro'); PL.fixOn = false; plOpen(PL.ui, PL.seekTo, { u: o, typed: true }); return; }
+        if (f === 'mp4') { PL.w2log.push('el archivo .mkv es MP4 por dentro'); PL.fixOn = false; plOpen(PL.ui, PL.seekTo, { u: o, typed: false, noFix: true }); return; }
         if (!w2Next(why, skipSame)) { PL.w2last = true; }
       });
       return true;
